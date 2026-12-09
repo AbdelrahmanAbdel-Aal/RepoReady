@@ -1,0 +1,634 @@
+[
+  {
+    "id": "nodejs",
+    "name": "Node.js",
+    "shortDescription": "JavaScript runtime required for npm packages, web apps, and Node tools.",
+    "category": "runtime",
+    "iconKey": "nodejs",
+    "homepage": "https://nodejs.org/",
+    "recommendedVersion": "22.x LTS (>=18)",
+    "versionCheckCommand": "node --version",
+    "versionRegex": "v?(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://nodejs.org/en/download",
+        "wingetId": "OpenJS.NodeJS.LTS",
+        "checksumUrl": "https://nodejs.org/dist/index.json"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://nodejs.org/en/download",
+        "brewFormula": "node"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://nodejs.org/en/download",
+        "aptPackage": "nodejs npm",
+        "dnfPackage": "nodejs npm",
+        "pacmanPackage": "nodejs npm"
+      }
+    ]
+  },
+  {
+    "id": "python",
+    "name": "Python",
+    "shortDescription": "Python programming language runtime and pip package manager.",
+    "category": "runtime",
+    "iconKey": "python",
+    "homepage": "https://www.python.org/",
+    "recommendedVersion": "3.12+",
+    "versionCheckCommand": "python --version",
+    "versionRegex": "Python\\s+(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.python.org/downloads/windows/",
+        "wingetId": "Python.Python.3.12"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.python.org/downloads/macos/",
+        "brewFormula": "python@3.12"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.python.org/downloads/source/",
+        "aptPackage": "python3 python3-pip python3-venv",
+        "dnfPackage": "python3 python3-pip",
+        "pacmanPackage": "python python-pip"
+      }
+    ]
+  },
+  {
+    "id": "uv",
+    "name": "uv",
+    "shortDescription": "Fast Python package and environment manager by Astral.",
+    "category": "package-manager",
+    "iconKey": "uv",
+    "homepage": "https://docs.astral.sh/uv/",
+    "recommendedVersion": "Latest",
+    "versionCheckCommand": "uv --version",
+    "versionRegex": "uv\\s+(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://docs.astral.sh/uv/getting-started/installation/",
+        "wingetId": "astral-sh.uv"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://docs.astral.sh/uv/getting-started/installation/",
+        "brewFormula": "uv"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://docs.astral.sh/uv/getting-started/installation/",
+        "pacmanPackage": "uv"
+      }
+    ]
+  },
+  {
+    "id": "git",
+    "name": "Git",
+    "shortDescription": "Version control system; on Windows, includes Git Bash for Unix shell scripts.",
+    "category": "vcs",
+    "iconKey": "git",
+    "homepage": "https://git-scm.com/",
+    "recommendedVersion": "Latest",
+    "versionCheckCommand": "git --version",
+    "versionRegex": "git version\\s+(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://git-scm.com/download/win",
+        "wingetId": "Git.Git"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://git-scm.com/download/mac",
+        "brewFormula": "git"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://git-scm.com/download/linux",
+        "aptPackage": "git",
+        "dnfPackage": "git",
+        "pacmanPackage": "git"
+      }
+    ]
+  },
+  {
+    "id": "codex",
+    "name": "OpenAI Codex CLI",
+    "shortDescription": "AI coding agent CLI by OpenAI (requires Node.js and an OpenAI account/API key).",
+    "category": "ai-agent",
+    "iconKey": "codex",
+    "homepage": "https://github.com/openai/codex",
+    "recommendedVersion": "Latest",
+    "versionCheckCommand": "codex --version",
+    "versionRegex": "(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://github.com/openai/codex",
+        "npmGlobalPackage": "@openai/codex",
+        "alternativeInstallCommand": "npm install -g @openai/codex"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://github.com/openai/codex",
+        "npmGlobalPackage": "@openai/codex",
+        "alternativeInstallCommand": "npm install -g @openai/codex"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://github.com/openai/codex",
+        "npmGlobalPackage": "@openai/codex",
+        "alternativeInstallCommand": "npm install -g @openai/codex"
+      }
+    ]
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "shortDescription": "AI coding agent CLI by Anthropic (requires Node.js and an Anthropic account/API key).",
+    "category": "ai-agent",
+    "iconKey": "claude",
+    "homepage": "https://docs.anthropic.com/en/docs/claude-code/overview",
+    "recommendedVersion": "Latest",
+    "versionCheckCommand": "claude --version",
+    "versionRegex": "(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://docs.anthropic.com/en/docs/claude-code/overview",
+        "npmGlobalPackage": "@anthropic-ai/claude-code",
+        "alternativeInstallCommand": "npm install -g @anthropic-ai/claude-code"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://docs.anthropic.com/en/docs/claude-code/overview",
+        "npmGlobalPackage": "@anthropic-ai/claude-code",
+        "alternativeInstallCommand": "npm install -g @anthropic-ai/claude-code"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://docs.anthropic.com/en/docs/claude-code/overview",
+        "npmGlobalPackage": "@anthropic-ai/claude-code",
+        "alternativeInstallCommand": "npm install -g @anthropic-ai/claude-code"
+      }
+    ]
+  },
+  {
+    "id": "docker",
+    "name": "Docker Desktop",
+    "shortDescription": "Container runtime for running Dockerfiles and docker-compose stacks.",
+    "category": "container",
+    "iconKey": "docker",
+    "homepage": "https://www.docker.com/products/docker-desktop/",
+    "recommendedVersion": "Latest",
+    "versionCheckCommand": "docker --version",
+    "versionRegex": "Docker version\\s+(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.docker.com/products/docker-desktop/",
+        "wingetId": "Docker.DockerDesktop"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.docker.com/products/docker-desktop/",
+        "brewCask": "docker"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://docs.docker.com/engine/install/",
+        "aptPackage": "docker.io docker-compose-v2",
+        "dnfPackage": "docker",
+        "pacmanPackage": "docker"
+      }
+    ]
+  },
+  {
+    "id": "java",
+    "name": "Java JDK (Eclipse Temurin)",
+    "shortDescription": "Java Development Kit for Maven, Gradle, and JVM projects.",
+    "category": "runtime",
+    "iconKey": "java",
+    "homepage": "https://adoptium.net/",
+    "recommendedVersion": "21 LTS",
+    "versionCheckCommand": "java -version",
+    "versionRegex": "version \"?(\\d+\\.?\\d*)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://adoptium.net/temurin/releases/",
+        "wingetId": "EclipseAdoptium.Temurin.21.JDK"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://adoptium.net/temurin/releases/",
+        "brewFormula": "openjdk"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://adoptium.net/temurin/releases/",
+        "aptPackage": "default-jdk",
+        "dnfPackage": "java-21-openjdk-devel",
+        "pacmanPackage": "jdk-openjdk"
+      }
+    ]
+  },
+  {
+    "id": "rust",
+    "name": "Rust (rustup & Cargo)",
+    "shortDescription": "Rust compiler and Cargo package manager.",
+    "category": "runtime",
+    "iconKey": "rust",
+    "homepage": "https://www.rust-lang.org/",
+    "recommendedVersion": "Stable",
+    "versionCheckCommand": "rustc --version",
+    "versionRegex": "rustc\\s+(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.rust-lang.org/tools/install",
+        "wingetId": "Rustlang.Rustup"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.rust-lang.org/tools/install",
+        "brewFormula": "rust"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://www.rust-lang.org/tools/install",
+        "aptPackage": "rustc cargo",
+        "dnfPackage": "rust cargo",
+        "pacmanPackage": "rust"
+      }
+    ]
+  },
+  {
+    "id": "go",
+    "name": "Go",
+    "shortDescription": "Go programming language toolchain.",
+    "category": "runtime",
+    "iconKey": "go",
+    "homepage": "https://go.dev/",
+    "recommendedVersion": "1.23+",
+    "versionCheckCommand": "go version",
+    "versionRegex": "go(\\d+\\.\\d+\\.?\\d*)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://go.dev/dl/",
+        "wingetId": "GoLang.Go"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://go.dev/dl/",
+        "brewFormula": "go"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://go.dev/dl/",
+        "aptPackage": "golang-go",
+        "dnfPackage": "golang",
+        "pacmanPackage": "go"
+      }
+    ]
+  },
+  {
+    "id": "dotnet",
+    "name": ".NET SDK",
+    "shortDescription": "Microsoft .NET SDK for building and running C# / .NET projects.",
+    "category": "runtime",
+    "iconKey": "dotnet",
+    "homepage": "https://dotnet.microsoft.com/",
+    "recommendedVersion": "8.0 LTS",
+    "versionCheckCommand": "dotnet --version",
+    "versionRegex": "(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://dotnet.microsoft.com/en-us/download",
+        "wingetId": "Microsoft.DotNet.SDK.8"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://dotnet.microsoft.com/en-us/download",
+        "brewCask": "dotnet-sdk"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://dotnet.microsoft.com/en-us/download",
+        "aptPackage": "dotnet-sdk-8.0",
+        "dnfPackage": "dotnet-sdk-8.0",
+        "pacmanPackage": "dotnet-sdk"
+      }
+    ]
+  },
+  {
+    "id": "cmake",
+    "name": "CMake",
+    "shortDescription": "Cross-platform build system generator for C and C++ projects.",
+    "category": "build-tool",
+    "iconKey": "cmake",
+    "homepage": "https://cmake.org/",
+    "recommendedVersion": "3.28+",
+    "versionCheckCommand": "cmake --version",
+    "versionRegex": "cmake version\\s+(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://cmake.org/download/",
+        "wingetId": "Kitware.CMake"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://cmake.org/download/",
+        "brewFormula": "cmake"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://cmake.org/download/",
+        "aptPackage": "cmake",
+        "dnfPackage": "cmake",
+        "pacmanPackage": "cmake"
+      }
+    ]
+  },
+  {
+    "id": "pnpm",
+    "name": "pnpm",
+    "shortDescription": "Fast, disk-space-efficient Node.js package manager.",
+    "category": "package-manager",
+    "iconKey": "pnpm",
+    "homepage": "https://pnpm.io/",
+    "recommendedVersion": "Latest",
+    "versionCheckCommand": "pnpm --version",
+    "versionRegex": "(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://pnpm.io/installation",
+        "wingetId": "pnpm.pnpm",
+        "npmGlobalPackage": "pnpm",
+        "alternativeInstallCommand": "npm install -g pnpm"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://pnpm.io/installation",
+        "brewFormula": "pnpm"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://pnpm.io/installation",
+        "npmGlobalPackage": "pnpm",
+        "alternativeInstallCommand": "npm install -g pnpm"
+      }
+    ]
+  },
+  {
+    "id": "yarn",
+    "name": "Yarn",
+    "shortDescription": "JavaScript package manager.",
+    "category": "package-manager",
+    "iconKey": "yarn",
+    "homepage": "https://yarnpkg.com/",
+    "recommendedVersion": "Latest",
+    "versionCheckCommand": "yarn --version",
+    "versionRegex": "(\\d+\\.\\d+\\.\\d+)",
+    "platforms": [
+      {
+        "os": "windows",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://yarnpkg.com/getting-started/install",
+        "npmGlobalPackage": "yarn",
+        "alternativeInstallCommand": "npm install -g yarn"
+      },
+      {
+        "os": "macos",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://yarnpkg.com/getting-started/install",
+        "brewFormula": "yarn"
+      },
+      {
+        "os": "linux",
+        "arch": [
+          "x64",
+          "arm64"
+        ],
+        "directDownloadUrl": null,
+        "officialDownloadPage": "https://yarnpkg.com/getting-started/install",
+        "npmGlobalPackage": "yarn",
+        "alternativeInstallCommand": "npm install -g yarn"
+      }
+    ]
+  }
+]
