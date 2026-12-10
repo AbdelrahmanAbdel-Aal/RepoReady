@@ -232,4 +232,22 @@ bash tests/verify.sh
     expect(pyOnly?.status).toBe('required');
     expect(pyOnly?.evidence[0]?.sourceFile).toBe('source/train.py');
   });
+
+  it('filters out common English stopwords when extracting MCP server names', () => {
+    const res = analyzeRepositorySnapshot(
+      makeSnapshot({
+        treePaths: ['AGENTS.md', 'README.md'],
+        files: {
+          'AGENTS.md': 'Run workflows without MCP or with MCP, using MCP, or optional MCP server setup.',
+          'README.md': 'Configure paper-search MCP for literature lookup.',
+        },
+      })
+    );
+    const names = res.mcpConfigs.map((m) => m.serverName);
+    expect(names).toContain('paper-search');
+    expect(names).not.toContain('without');
+    expect(names).not.toContain('with');
+    expect(names).not.toContain('using');
+    expect(names).not.toContain('optional');
+  });
 });

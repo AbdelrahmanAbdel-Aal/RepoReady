@@ -129,6 +129,7 @@ if ($MissingTools.Count -gt 0) {
           & winget install --id $m.WingetId --exact --accept-source-agreements --accept-package-agreements
           if ($LASTEXITCODE -eq 0) {
             Log-Line "  [INSTALLED] $($m.Name)" 'Green'
+            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
           } else {
             Log-Line "  [FAILED] $($m.Name). Official page: $($m.DownloadPage)" 'Red'
           }
@@ -146,6 +147,7 @@ if ($MissingTools.Count -gt 0) {
         Log-Line "  [MANUAL] Download $($m.Name) from: $($m.DownloadPage)" 'Yellow'
       }
     }
+    $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
   } else {
     Log-Line "Skipped automatic software installation at user request." 'Yellow'
   }
@@ -165,11 +167,18 @@ if ($ProjectSteps.Count -eq 0) {
   foreach ($step in $ProjectSteps) {
     Log-Line "  - $($step.Label): $($step.Command) (from $($step.Source))" 'White'
   }
-  $projAnswer = Read-Host "Run project dependency commands inside .\\project? (Y/N)"
-  if ($projAnswer -match '^[Yy]') {
+  $projAnswer = Read-Host "Run project dependency commands inside .\\project? (Y/n)"
+  if ($projAnswer -notmatch '^[Nn]') {
     Push-Location $ProjectDir
     try {
       foreach ($step in $ProjectSteps) {
+        if ($step.Command -match '(?i)\bdocker(-compose)?\b') {
+          docker info *> $null
+          if ($LASTEXITCODE -ne 0) {
+            Log-Line "[WAIT] Docker daemon is not running. Please start Docker Desktop and wait until it is ready." 'Yellow'
+            Read-Host "Press Enter once Docker is running"
+          }
+        }
         Log-Line "Running: $($step.Command)" 'Cyan'
         & cmd /c $step.Command
         if ($LASTEXITCODE -eq 0) {
@@ -188,6 +197,17 @@ if ($ProjectSteps.Count -eq 0) {
 
 Log-Line ""
 Log-Line "[4/4] Running configuration and verification..." 'Yellow'
+$EnvFile = Join-Path $ProjectDir '.env'
+if (-not (Test-Path $EnvFile)) {
+  foreach ($tpl in @('.env.example', '.env.template', '.env.sample')) {
+    $TplPath = Join-Path $ProjectDir $tpl
+    if (Test-Path $TplPath) {
+      Copy-Item $TplPath $EnvFile
+      Log-Line "[INFO] Created .env from $tpl -- review and add any required API keys before launching." 'Yellow'
+      break
+    }
+  }
+}
 & (Join-Path $PSScriptRoot 'configure.ps1')
 & (Join-Path $PSScriptRoot 'verify.ps1')
 
@@ -236,16 +256,6 @@ $RootDir = Split-Path -Parent $PSScriptRoot
 $ProjectDir = Join-Path $RootDir 'project'
 
 Write-Host "--- Project Configuration ---" -ForegroundColor Cyan
-
-$EnvExample = Join-Path $ProjectDir '.env.example'
-$EnvFile = Join-Path $ProjectDir '.env'
-if ((Test-Path $EnvExample) -and -not (Test-Path $EnvFile)) {
-  $copyEnv = Read-Host "Found .env.example. Create a local .env file from it? (Y/N)"
-  if ($copyEnv -match '^[Yy]') {
-    Copy-Item $EnvExample $EnvFile
-    Write-Host "Created project\\.env. Open it in Notepad to add any required keys." -ForegroundColor Green
-  }
-}
 
 ${mcpBlock || 'Write-Host "No MCP server configuration required." -ForegroundColor Gray'}
 

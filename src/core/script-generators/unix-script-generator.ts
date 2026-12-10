@@ -1,6 +1,7 @@
 import type { DetectedRequirement, DeviceInfo, RepositoryAnalysis } from '../../types';
 import { escapePosixSingleQuote, validateCommandSafety } from '../security-validator';
 import { getPlatformTarget } from '../software-registry';
+import { formatLaunchCommand } from './launch-generator';
 
 export interface UnixScriptsBundle {
   setupScript: string;
@@ -116,10 +117,10 @@ fi`;
       ? `echo ""
 echo "[3/4] Project dependency commands:"
 ${safeInstallCmds.map((c) => `echo "  - ${escapePosixSingleQuote(c.label)}: ${escapePosixSingleQuote(c.command)}"`).join('\n')}
-read -r -p "Run project dependency commands inside ./project? [y/N]: " run_proj
-if [[ "\${run_proj:-N}" =~ ^[Yy]$ ]]; then
+read -r -p "Run project dependency commands inside ./project? (Y/n): " run_proj
+if [[ ! "\${run_proj:-Y}" =~ ^[Nn] ]]; then
   cd "$PROJECT_DIR"
-${safeInstallCmds.map((c) => `  echo "Running: ${escapePosixSingleQuote(c.command)}"\n  ${c.command}`).join('\n')}
+${safeInstallCmds.map((c) => `${/\bdocker(-compose)?\b/i.test(c.command) ? `  if ! docker info >/dev/null 2>&1; then\n    echo "[WAIT] Docker daemon is not running. Please start Docker Desktop (or the Docker daemon) and wait until it is ready."\n    read -r -p "Press Enter once Docker is running..."\n  fi\n` : ''}  echo "Running: ${escapePosixSingleQuote(c.command)}"\n  ${c.command}`).join('\n')}
   cd "$SCRIPT_DIR"
 else
   echo "Skipped project dependency installation."
@@ -139,9 +140,13 @@ ${analysis.mcpConfigs
   .join('\n')}`
       : '';
 
+  const macQuarantineCmd = isMac
+    ? `xattr -dr com.apple.quarantine "$(dirname "$0")" 2>/dev/null || true\n`
+    : '';
+
   const setupHeader = `#!/usr/bin/env bash
 set -euo pipefail
-
+${macQuarantineCmd}
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$SCRIPT_DIR/project"
 
@@ -208,16 +213,19 @@ fi
 `;
 
   const envAndFooter = `
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 ${projectInstallBlock}
 
 echo ""
 echo "[4/4] Project configuration..."
-if [[ -f "$PROJECT_DIR/.env.example" && ! -f "$PROJECT_DIR/.env" ]]; then
-  read -r -p "Found .env.example. Create project/.env from it? [y/N]: " copy_env
-  if [[ "\${copy_env:-N}" =~ ^[Yy]$ ]]; then
-    cp "$PROJECT_DIR/.env.example" "$PROJECT_DIR/.env"
-    echo "Created project/.env. Add any required API keys before launching."
-  fi
+if [[ ! -f "$PROJECT_DIR/.env" ]]; then
+  for tpl in ".env.example" ".env.template" ".env.sample"; do
+    if [[ -f "$PROJECT_DIR/$tpl" ]]; then
+      cp "$PROJECT_DIR/$tpl" "$PROJECT_DIR/.env"
+      echo "[INFO] Created .env from $tpl — review and add any required API keys before launching."
+      break
+    fi
+  done
 fi
 ${mcpHintsBlock}
 echo ""
@@ -324,20 +332,49 @@ echo "Tip: Ensure you have signed in or configured your API key before starting.
 echo ""
 if ! command -v ${agentCmd} >/dev/null 2>&1; then
   echo "[ERROR] '${agentCmd}' was not found. Run ./${setupName} first, then reopen this launcher."
+  read -r -p "Press Enter to close..."
   exit 1
 fi
-exec ${agentCmd}
+set +e
+${agentCmd}
 `;
   } else {
     const primaryLaunch = analysis.launchCommands.find(
       (c) => c.safe && validateCommandSafety(c.command).safe
     );
     if (primaryLaunch) {
+      const launchCmd = formatLaunchCommand(primaryLaunch.command, analysis);
+      const isDocker = /\bdocker(-compose)?\b/i.test(launchCmd);
+      const dockerCheck = isDocker
+        ? `if ! docker info >/dev/null 2>&1; then
+  echo "[WAIT] Docker daemon is not running. Please start Docker Desktop (or the Docker daemon) and wait until it is ready."
+  read -r -p "Press Enter once Docker is running..."
+fi
+`
+        : '';
       startBody = `echo "Launching: ${escapePosixSingleQuote(primaryLaunch.label)}"
-echo "Command: ${escapePosixSingleQuote(primaryLaunch.command)}"
+echo "Command: ${escapePosixSingleQuote(launchCmd)}"
 echo "Source: ${escapePosixSingleQuote(primaryLaunch.sourceFile)}"
 echo ""
-${primaryLaunch.command}
+if [[ -f "package.json" && ! -d "node_modules" ]]; then
+  echo "[ERROR] Dependencies are not installed yet. Run ./${setupName} first, then reopen this launcher."
+  read -r -p "Press Enter to close..."
+  exit 1
+fi
+if [[ -f ".venv/bin/activate" ]]; then source ".venv/bin/activate"; elif [[ -f "venv/bin/activate" ]]; then source "venv/bin/activate"; fi
+if [[ -f "environment.yml" ]] && command -v conda >/dev/null 2>&1; then
+  CONDA_ENV=$(grep -E '^name:' "environment.yml" | head -n 1 | sed -E 's/^name:[[:space:]]*//; s/["'"'"'[:space:]]//g')
+  if [[ -n "$CONDA_ENV" ]]; then
+    eval "$(conda shell.bash hook 2>/dev/null)" && conda activate "$CONDA_ENV"
+  fi
+fi
+if [[ -f ".env" ]] && grep -qiE "your_api_key|CHANGEME|REPLACE_ME|sk-xxx" ".env"; then
+  echo "[WARNING] project/.env still contains placeholder API keys. Update project/.env if the app fails to connect."
+fi
+${dockerCheck}export HOST=127.0.0.1
+export STREAMLIT_SERVER_ADDRESS=127.0.0.1
+set +e
+${launchCmd}
 `;
     } else {
       startBody = `echo "No single verified launch command was detected automatically for this repository."
@@ -349,7 +386,7 @@ ${openGuideCmd}
 
   const startScript = toLf(`#!/usr/bin/env bash
 set -euo pipefail
-
+${macQuarantineCmd}
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$SCRIPT_DIR/project"
 cd "$PROJECT_DIR"
@@ -359,7 +396,10 @@ echo "  RepoReady Launcher: ${safeRepo}"
 echo "============================================================"
 echo ""
 
-${startBody}`);
+${startBody}
+echo ""
+read -r -p "Press Enter to close..."
+`);
 
   return {
     setupScript,

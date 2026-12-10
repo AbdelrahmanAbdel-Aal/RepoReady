@@ -64,9 +64,9 @@ export async function buildCompleteSetupPackage(
 
   if (isUnix) {
     const unix = generateUnixScripts(analysis, device, selectedRequirements);
-    root.file(`1-SETUP${unix.extension}`, unix.setupScript, { unixPermissions: '755' });
-    root.file(`2-VERIFY${unix.extension}`, unix.verifyScript, { unixPermissions: '755' });
-    root.file(`3-START${unix.extension}`, unix.startScript, { unixPermissions: '755' });
+    root.file(`1-SETUP${unix.extension}`, unix.setupScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    root.file(`2-VERIFY${unix.extension}`, unix.verifyScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    root.file(`3-START${unix.extension}`, unix.startScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
   } else {
     const { setupBat, installPs1, configurePs1 } = generateSetupScripts(analysis, selectedRequirements);
     const { verifyBat, verifyPs1 } = generateVerifyScripts(analysis, selectedRequirements);
@@ -76,12 +76,38 @@ export async function buildCompleteSetupPackage(
     root.file('2-VERIFY.bat', verifyBat);
     root.file('3-START.bat', startBat);
 
+    const encodePs1 = (content: string) => {
+      const crlf = content.replace(/\r?\n/g, '\r\n');
+      return crlf.startsWith('\uFEFF') ? crlf : `\uFEFF${crlf}`;
+    };
+
     const setupFolder = root.folder('setup')!;
-    setupFolder.file('install.ps1', installPs1);
-    setupFolder.file('configure.ps1', configurePs1);
-    setupFolder.file('verify.ps1', verifyPs1);
+    setupFolder.file('install.ps1', encodePs1(installPs1));
+    setupFolder.file('configure.ps1', encodePs1(configurePs1));
+    setupFolder.file('verify.ps1', encodePs1(verifyPs1));
   }
 
+  const setupEntry = device.os === 'macos' ? '1-SETUP.command' : device.os === 'linux' ? '1-SETUP.sh' : '1-SETUP.bat';
+  const verifyEntry = device.os === 'macos' ? '2-VERIFY.command' : device.os === 'linux' ? '2-VERIFY.sh' : '2-VERIFY.bat';
+  const startEntry = device.os === 'macos' ? '3-START.command' : device.os === 'linux' ? '3-START.sh' : '3-START.bat';
+
+  const packageReadme = `# RepoReady Setup Package: ${analysis.repo.fullName}
+
+Pinned Commit: \`${analysis.repo.commitSha}\`
+
+## Quick Start
+1. Extract this entire ZIP archive to a folder.
+2. Run \`${setupEntry}\` to install missing dependencies and configure the project.
+3. Run \`${verifyEntry}\` to verify your environment.
+4. Run \`${startEntry}\` to launch the project.
+
+For detailed instructions, open \`USER-GUIDE.html\` in your browser.
+
+## macOS Note
+If macOS Gatekeeper blocks your first double-click on an unsigned \`.command\` file, right-click \`1-SETUP.command\` and choose **Open** once. Once opened, quarantine flags on sibling scripts in this folder are cleared automatically.
+`;
+
+  root.file('README.md', packageReadme);
   root.file('USER-GUIDE.html', userGuideHtml);
   root.file('REQUIREMENTS.json', JSON.stringify(requirementsManifest, null, 2));
 
@@ -120,8 +146,14 @@ export async function buildCompleteSetupPackage(
         skippedUnsafeFiles++;
         continue;
       }
-      const content = await entry.async('uint8array');
-      projectFolder.file(safePath, content);
+      const isShellScript = safePath.endsWith('.sh') || safePath.endsWith('.command');
+      if (isShellScript) {
+        const text = await entry.async('string');
+        projectFolder.file(safePath, text.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+      } else {
+        const content = await entry.async('uint8array');
+        projectFolder.file(safePath, content);
+      }
       includedRepoFiles++;
     }
   } catch (err) {

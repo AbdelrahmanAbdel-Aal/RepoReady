@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import JSZip from 'jszip';
 import { analyzeRepositorySnapshot } from '../src/core/repository-analyzer';
 import { evaluateCompatibility } from '../src/core/compatibility-engine';
 import { buildCompleteSetupPackage } from '../src/core/setup-package-generator';
-import { generateLaunchScript } from '../src/core/script-generators/launch-generator';
+import { generateLaunchScript, formatLaunchCommand } from '../src/core/script-generators/launch-generator';
 
 describe('package-generators', () => {
   it('generates a complete Windows ZIP package with pinned files and sanitized paths', async () => {
@@ -53,13 +57,55 @@ describe('package-generators', () => {
     const outZip = await JSZip.loadAsync(await pkg.blob.arrayBuffer());
     const setupBat = await outZip.file('RepoReady-lit-review-starter/1-SETUP.bat')!.async('string');
     const verifyBat = await outZip.file('RepoReady-lit-review-starter/2-VERIFY.bat')!.async('string');
+    const installPs1 = await outZip.file('RepoReady-lit-review-starter/setup/install.ps1')!.async('string');
+    const configurePs1 = await outZip.file('RepoReady-lit-review-starter/setup/configure.ps1')!.async('string');
+    const verifyPs1 = await outZip.file('RepoReady-lit-review-starter/setup/verify.ps1')!.async('string');
+
+    expect(installPs1.startsWith('\uFEFF')).toBe(true);
+    expect(configurePs1.startsWith('\uFEFF')).toBe(true);
+    expect(verifyPs1.startsWith('\uFEFF')).toBe(true);
+    expect(installPs1).toContain('\r\n');
+    expect(verifyPs1).toContain('\r\n');
+
+    if (process.platform === 'win32') {
+      const tmpDir = mkdtempSync(join(tmpdir(), 'repoready-ps-'));
+      try {
+        for (const [name, content] of [
+          ['install.ps1', installPs1],
+          ['configure.ps1', configurePs1],
+          ['verify.ps1', verifyPs1],
+        ] as const) {
+          const filePath = join(tmpDir, name);
+          writeFileSync(filePath, content, 'utf8');
+          const out = execFileSync(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-Command',
+              `$errs = $null; $null = [System.Management.Automation.PSParser]::Tokenize((Get-Content -Raw -LiteralPath '${filePath.replace(/'/g, "''")}'), [ref]$errs); if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_.Message }; exit 1 }`,
+            ],
+            { encoding: 'utf8' }
+          );
+          expect(out).toBeDefined();
+        }
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true });
+      }
+    }
 
     expect(setupBat).toContain('%~dp0setup\\install.ps1');
     expect(verifyBat).toContain('%~dp0setup\\verify.ps1');
     expect(verifyBat).not.toMatch(/[\x0b\v]/);
+    expect(installPs1).toContain(
+      '$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")'
+    );
+    expect(installPs1).toContain('Run project dependency commands inside .\\project? (Y/n)');
+    expect(installPs1).toContain("if ($projAnswer -notmatch '^[Nn]')");
+    expect(installPs1).toContain("foreach ($tpl in @('.env.example', '.env.template', '.env.sample'))");
+    expect(installPs1).toContain('[INFO] Created .env from $tpl');
 
     const launchBat = generateLaunchScript(analysis, selected);
-    expect(launchBat).toContain('codex');
+    expect(launchBat).toContain('call codex');
   });
 
   it('uses authenticated api.github.com zipball with Bearer headers when a GitHub token is provided', async () => {
@@ -193,14 +239,25 @@ describe('package-generators', () => {
     const macSetup = await macSetupFile!.async('string');
     const macVerify = await macVerifyFile!.async('string');
     const macStart = await macStartFile!.async('string');
+    const macReadme = await macZip.file('RepoReady-lit-review-starter/README.md')!.async('string');
     expect(macSetup).toContain('#!/usr/bin/env bash');
+    expect(macSetup).toContain('xattr -dr com.apple.quarantine "$(dirname "$0")"');
+    expect(macSetup).toContain('for tpl in ".env.example" ".env.template" ".env.sample"');
+    expect(macSetup).toContain('[INFO] Created .env from $tpl');
+    expect(macStart).toContain('xattr -dr com.apple.quarantine "$(dirname "$0")"');
+    expect(macReadme).toContain('macOS Gatekeeper');
     expect(macSetup).toContain('set -euo pipefail');
     expect(macSetup).toContain('brew install uv');
     expect(macSetup).toContain('brew install --cask docker');
+    expect(macSetup).toContain('export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"');
+    expect(macSetup).toContain('Run project dependency commands inside ./project? (Y/n):');
+    expect(macSetup).toContain('if [[ ! "${run_proj:-Y}" =~ ^[Nn] ]]');
     expect(macSetup).not.toContain('\r\n');
     expect(macVerify).toContain('Verification Summary:');
     expect(macVerify).not.toContain('\r\n');
-    expect(macStart).toContain('exec codex');
+    expect(macStart).toContain('set +e');
+    expect(macStart).toContain('codex');
+    expect(macStart).toContain('Press Enter to close...');
     expect(macStart).not.toContain('\r\n');
 
     // 2. Linux routing
@@ -238,5 +295,240 @@ describe('package-generators', () => {
     expect(linuxSetup).toContain('command -v pacman');
     expect(linuxSetup).toContain('sudo apt-get install -y');
     expect(linuxSetup).not.toContain('\r\n');
+  });
+
+  it('prefixes primaryLaunch with call and guards missing node_modules in Windows 3-START.bat', () => {
+    const analysis = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'web-app',
+        fullName: 'example/web-app',
+        description: 'React app',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/web-app',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'package.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({ dependencies: { react: '^18.0.0' }, scripts: { dev: 'vite' } }),
+      },
+      releasesCount: 0,
+    });
+    const selected = analysis.requirements.filter((r) => r.selected);
+    const launchBat = generateLaunchScript(analysis, selected);
+    expect(launchBat).toContain('if exist "package.json" if not exist "node_modules"');
+    expect(launchBat).toContain('set HOST=127.0.0.1');
+    expect(launchBat).toContain('call npm run dev');
+  });
+
+  it('injects --host 127.0.0.1 for Vite dev servers and exports HOST=127.0.0.1 on Windows and Unix', async () => {
+    const viteNpmAnalysis = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'vite-app',
+        fullName: 'example/vite-app',
+        description: 'Vite React app',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/vite-app',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'package.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({
+          dependencies: { react: '^18.0.0' },
+          devDependencies: { vite: '^5.4.0' },
+          scripts: { dev: 'vite' },
+        }),
+      },
+      releasesCount: 0,
+    });
+    const selected = viteNpmAnalysis.requirements.filter((r) => r.selected);
+    const winLaunch = generateLaunchScript(viteNpmAnalysis, selected);
+    expect(winLaunch).toContain('set HOST=127.0.0.1');
+    expect(winLaunch).toContain('set STREAMLIT_SERVER_ADDRESS=127.0.0.1');
+    expect(winLaunch).toContain('.venv\\Scripts\\activate.bat');
+    expect(winLaunch).toContain('if not exist "environment.yml" goto :skip_conda');
+    expect(winLaunch).toContain('call conda activate %CONDA_ENV%');
+    expect(winLaunch).toContain('[WARNING] project\\.env still contains placeholder API keys.');
+    expect(winLaunch).toContain('call npm run dev -- --host 127.0.0.1');
+
+    expect(formatLaunchCommand('npm start', viteNpmAnalysis)).toBe('npm start -- --host 127.0.0.1');
+    expect(formatLaunchCommand('yarn start', viteNpmAnalysis)).toBe('yarn start --host 127.0.0.1');
+    expect(formatLaunchCommand('pnpm start', viteNpmAnalysis)).toBe('pnpm start --host 127.0.0.1');
+    expect(formatLaunchCommand('npx vite', viteNpmAnalysis)).toBe('npx vite --host 127.0.0.1');
+
+    const nextAnalysis = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'next-app',
+        fullName: 'example/next-app',
+        description: 'Next.js app',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/next-app',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'package.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({
+          dependencies: { next: '^15.0.0', react: '^19.0.0' },
+          scripts: { dev: 'next dev' },
+        }),
+      },
+      releasesCount: 0,
+    });
+    expect(formatLaunchCommand('npm run dev', nextAnalysis)).toBe('npm run dev -- -H 127.0.0.1');
+    expect(formatLaunchCommand('yarn dev', nextAnalysis)).toBe('yarn dev -H 127.0.0.1');
+    expect(formatLaunchCommand('next dev', nextAnalysis)).toBe('next dev -H 127.0.0.1');
+
+    const viteYarnAnalysis = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'vite-yarn-app',
+        fullName: 'example/vite-yarn-app',
+        description: 'Vite Yarn app',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/vite-yarn-app',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'package.json', type: 'blob' }, { path: 'yarn.lock', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({
+          devDependencies: { vite: '^5.4.0' },
+          scripts: { dev: 'vite' },
+        }),
+      },
+      releasesCount: 0,
+    });
+    const yarnWinLaunch = generateLaunchScript(
+      viteYarnAnalysis,
+      viteYarnAnalysis.requirements.filter((r) => r.selected)
+    );
+    expect(yarnWinLaunch).toContain('call yarn dev --host 127.0.0.1');
+  });
+
+  it('guards missing node_modules and disables set -e before launch in Unix 3-START scripts', async () => {
+    const analysis = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'web-app',
+        fullName: 'example/web-app',
+        description: 'React app',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/web-app',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'package.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({ dependencies: { react: '^18.0.0' }, scripts: { dev: 'vite' } }),
+      },
+      releasesCount: 0,
+    });
+    const linuxDevice = {
+      os: 'linux' as const,
+      arch: 'x64' as const,
+      browser: 'chrome' as const,
+      archConfidence: 'high' as const,
+      isOverridden: true,
+    };
+    const compat = evaluateCompatibility(analysis, linuxDevice);
+    const selected = analysis.requirements.filter((r) => r.selected);
+
+    const mockZip = new JSZip();
+    mockZip.file('web-app-abcdef/package.json', '{}');
+    mockZip.file('web-app-abcdef/scripts/run.sh', '#!/usr/bin/env bash\r\necho hi\r\n');
+    const mockBuf = await mockZip.generateAsync({ type: 'arraybuffer' });
+
+    const pkg = await buildCompleteSetupPackage(analysis, linuxDevice, compat, selected, async () => mockBuf);
+    const zip = await JSZip.loadAsync(await pkg.blob.arrayBuffer());
+    const startSh = await zip.file('RepoReady-web-app/3-START.sh')!.async('string');
+    const repoRunShFile = zip.file('RepoReady-web-app/project/scripts/run.sh')!;
+    const repoRunSh = await repoRunShFile.async('string');
+
+    expect(Number(repoRunShFile.unixPermissions) & 0o777).toBe(0o755);
+    expect(repoRunSh).not.toContain('\r\n');
+
+    expect(startSh).toContain('if [[ -f "package.json" && ! -d "node_modules" ]]');
+    expect(startSh).toContain('if [[ -f ".venv/bin/activate" ]]; then source ".venv/bin/activate"; elif [[ -f "venv/bin/activate" ]]; then source "venv/bin/activate"; fi');
+    expect(startSh).toContain('if [[ -f "environment.yml" ]] && command -v conda');
+    expect(startSh).toContain('conda activate "$CONDA_ENV"');
+    expect(startSh).toContain('[WARNING] project/.env still contains placeholder API keys.');
+    expect(startSh).toContain('export HOST=127.0.0.1');
+    expect(startSh).toContain('export STREAMLIT_SERVER_ADDRESS=127.0.0.1');
+    expect(startSh).toContain('set +e');
+    expect(startSh).toContain('npm run dev');
+    expect(startSh).toContain('Press Enter to close...');
+    expect(startSh).not.toContain('\r\n');
+  });
+
+  it('checks that the Docker daemon is running before executing Docker launch commands', async () => {
+    const dockerAnalysis = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'docker-stack',
+        fullName: 'example/docker-stack',
+        description: 'Docker Compose stack',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/docker-stack',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'docker-compose.yml', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'docker-compose.yml': 'services:\n  web:\n    image: nginx:alpine',
+      },
+      releasesCount: 0,
+    });
+    const selected = dockerAnalysis.requirements.filter((r) => r.selected);
+
+    const winStart = generateLaunchScript(dockerAnalysis, selected);
+    expect(winStart).toContain('docker info >nul 2>&1');
+    expect(winStart).toContain('Please start Docker Desktop');
+
+    const linuxDevice = {
+      os: 'linux' as const,
+      arch: 'x64' as const,
+      browser: 'chrome' as const,
+      archConfidence: 'high' as const,
+      isOverridden: true,
+    };
+    const compat = evaluateCompatibility(dockerAnalysis, linuxDevice);
+    const mockZip = new JSZip();
+    mockZip.file('docker-stack-abcdef/docker-compose.yml', 'services: {}');
+    const mockBuf = await mockZip.generateAsync({ type: 'arraybuffer' });
+    const pkg = await buildCompleteSetupPackage(dockerAnalysis, linuxDevice, compat, selected, async () => mockBuf);
+    const zip = await JSZip.loadAsync(await pkg.blob.arrayBuffer());
+    const startSh = await zip.file('RepoReady-docker-stack/3-START.sh')!.async('string');
+
+    expect(startSh).toContain('if ! docker info >/dev/null 2>&1; then');
+    expect(startSh).toContain('Press Enter once Docker is running...');
   });
 });

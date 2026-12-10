@@ -351,10 +351,14 @@ export function runRuleBasedDetection(ctx: DetectionContext): DetectionAccumulat
     }
 
     // MCP server configurations (e.g., paper-search MCP or generic MCP servers)
+    const mcpStopwords = new Set([
+      'the', 'an', 'a', 'without', 'with', 'and', 'or', 'for', 'from', 'using',
+      'server', 'mcp', 'none', 'optional',
+    ]);
     const mcpMatches = content.matchAll(/([a-z0-9-]+)\s+mcp|mcp\s+add\s+([a-z0-9-]+)/gi);
     for (const m of mcpMatches) {
       const serverName = (m[1] || m[2] || '').toLowerCase();
-      if (serverName && serverName !== 'the' && serverName !== 'an' && serverName !== 'a' && !acc.mcpConfigs.some((c) => c.serverName === serverName)) {
+      if (serverName && !mcpStopwords.has(serverName) && !acc.mcpConfigs.some((c) => c.serverName === serverName)) {
         const cmdMatch = content.match(new RegExp(`(?:codex|claude)\s+mcp\s+add\s+${serverName}[^\n\`]*`, 'i'));
         acc.mcpConfigs.push({
           serverName,

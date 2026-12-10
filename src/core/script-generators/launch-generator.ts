@@ -1,6 +1,34 @@
 import type { DetectedRequirement, RepositoryAnalysis } from '../../types';
 import { validateCommandSafety } from '../security-validator';
 
+/**
+ * Formats a verified launch command, binding Vite and Next.js dev servers to IPv4 127.0.0.1.
+ */
+export function formatLaunchCommand(command: string, analysis: RepositoryAnalysis): string {
+  const usesVite = analysis.frameworks.some((f) => f.toLowerCase() === 'vite');
+  const usesNext = analysis.frameworks.some((f) => f.toLowerCase() === 'next.js');
+
+  if (usesVite && !/--host\b/i.test(command)) {
+    if (/^npm\s+(run\s+dev|start)\b/i.test(command)) {
+      return `${command} -- --host 127.0.0.1`;
+    }
+    if (/^((yarn|pnpm)\s+(dev|start)|npx\s+vite)\b/i.test(command)) {
+      return `${command} --host 127.0.0.1`;
+    }
+  }
+
+  if (usesNext && !/(\s-H\b|--hostname\b)/i.test(command)) {
+    if (/^npm\s+run\s+dev\b/i.test(command)) {
+      return `${command} -- -H 127.0.0.1`;
+    }
+    if (/^((yarn|pnpm)\s+dev|(npx\s+)?next\s+dev)\b/i.test(command)) {
+      return `${command} -H 127.0.0.1`;
+    }
+  }
+
+  return command;
+}
+
 export function generateLaunchScript(
   analysis: RepositoryAnalysis,
   selectedRequirements: DetectedRequirement[]
@@ -38,7 +66,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-${agentCmd}
+call ${agentCmd}
 pause
 endlocal
 `;
@@ -46,11 +74,40 @@ endlocal
 
   const primaryLaunch = analysis.launchCommands.find((c) => c.safe && validateCommandSafety(c.command).safe);
   if (primaryLaunch) {
+    const launchCmd = formatLaunchCommand(primaryLaunch.command, analysis);
+    const isDocker = /\bdocker(-compose)?\b/i.test(launchCmd);
+    const dockerCheck = isDocker
+      ? `docker info >nul 2>&1
+if errorlevel 1 (
+  echo [WAIT] Docker daemon is not running. Please start Docker Desktop and wait until it is ready.
+  pause
+)
+`
+      : '';
     return `${header}echo Launching: ${primaryLaunch.label}
-echo Command: ${primaryLaunch.command}
+echo Command: ${launchCmd}
 echo Source: ${primaryLaunch.sourceFile}
 echo.
-${primaryLaunch.command}
+if exist "package.json" if not exist "node_modules" (
+  echo [ERROR] Dependencies are not installed yet. Run 1-SETUP.bat first, then reopen this launcher.
+  pause
+  exit /b 1
+)
+if exist ".venv\\Scripts\\activate.bat" (call ".venv\\Scripts\\activate.bat") else if exist "venv\\Scripts\\activate.bat" (call "venv\\Scripts\\activate.bat")
+set "CONDA_ENV="
+if not exist "environment.yml" goto :skip_conda
+where conda >nul 2>nul
+if errorlevel 1 goto :skip_conda
+for /f "tokens=2 delims=: " %%E in ('findstr /R /B "name:" "environment.yml"') do set "CONDA_ENV=%%E"
+if defined CONDA_ENV call conda activate %CONDA_ENV%
+:skip_conda
+if not exist ".env" goto :skip_env_check
+findstr /R /I "your_api_key CHANGEME REPLACE_ME sk-xxx" ".env" >nul 2>nul
+if not errorlevel 1 echo [WARNING] project\\.env still contains placeholder API keys. Update project\\.env if the app fails to connect.
+:skip_env_check
+${dockerCheck}set HOST=127.0.0.1
+set STREAMLIT_SERVER_ADDRESS=127.0.0.1
+call ${launchCmd}
 echo.
 pause
 endlocal
