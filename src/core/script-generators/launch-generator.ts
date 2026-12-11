@@ -1,5 +1,5 @@
 import type { DetectedRequirement, RepositoryAnalysis } from '../../types';
-import { validateCommandSafety } from '../security-validator';
+import { sanitizeFolderName, validateCommandSafety } from '../security-validator';
 
 /**
  * Formats a verified launch command, binding Vite and Next.js dev servers to IPv4 127.0.0.1.
@@ -31,27 +31,41 @@ export function formatLaunchCommand(command: string, analysis: RepositoryAnalysi
 
 export function generateLaunchScript(
   analysis: RepositoryAnalysis,
-  selectedRequirements: DetectedRequirement[]
+  selectedRequirements: DetectedRequirement[],
+  requireConfirm = false
 ): string {
+  const safeRepoName = sanitizeFolderName(analysis.repo.repo);
+  const verifyRedir = requireConfirm ? '' : ' >> "%LOG_FILE%" 2>&1 < nul';
+  const setupRunner = requireConfirm
+    ? `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%RR_DIR%\\install.ps1"`
+    : `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0${safeRepoName}\\_repoready\\run-install.ps1"`;
+
   const preamble = `@echo off
 setlocal
-title RepoReady - ${analysis.repo.repo}
+title RepoReady - ${safeRepoName}
 cd /d "%~dp0"
+set "REPO_DIR=%~dp0${safeRepoName}"
+set "RR_DIR=%REPO_DIR%\\_repoready"
+set "LOG_FILE=%RR_DIR%\\install.log"
+set "COREPACK_ENABLE_DOWNLOAD_PROMPT=0"
+set "CI=true"
+set "NPM_CONFIG_YES=true"
+set "PIP_NO_INPUT=1"
+
 echo ============================================================
 echo   RepoReady: ${analysis.repo.fullName}
-echo   Pinned Commit: ${analysis.repo.commitSha.slice(0, 10)}
 echo ============================================================
 echo.
 
-if exist "%~dp0setup\\.setup-complete" (
-  echo [INFO] Setup already completed ^(delete setup\\.setup-complete to re-run setup^).
+if exist "%RR_DIR%\\.setup-complete" (
+  echo [1/3] Setup already completed ^(ready to run^).
   goto :step_verify
 )
 
-echo [Step 1/3] Running first-time setup and dependency installation...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup\\install.ps1"
+echo [1/3] Preparing environment for ${safeRepoName}...
+echo [2/3] Installing project dependencies ^(this happens only once^)...
+${setupRunner}
 if errorlevel 1 (
-  echo [ERROR] Setup failed. Review the output above and re-run RUN.bat.
   pause
   exit /b 1
 )
@@ -59,21 +73,20 @@ if errorlevel 1 (
 for /f "usebackq delims=" %%P in (\`powershell.exe -NoProfile -Command "[System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')"\`) do set "PATH=%%P"
 
 :step_verify
-echo.
-echo [Step 2/3] Verifying environment...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup\\verify.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%RR_DIR%\\verify.ps1"${verifyRedir}
 if errorlevel 1 (
-  echo [ERROR] Verification failed. Resolve any missing tools above and re-run RUN.bat.
+  echo.
+  echo [ERROR] Environment verification failed. Recent log output:
+  if exist "%LOG_FILE%" powershell.exe -NoProfile -Command "Get-Content -Tail 20 $env:LOG_FILE"
   pause
   exit /b 1
 )
-if not exist "%~dp0setup\\.setup-complete" (
-  echo completed>"%~dp0setup\\.setup-complete"
+if not exist "%RR_DIR%\\.setup-complete" (
+  echo completed>"%RR_DIR%\\.setup-complete"
 )
 
-echo.
-echo [Step 3/3] Launching ${analysis.repo.repo}...
-cd /d "%~dp0project"
+echo [3/3] Starting ${safeRepoName} and opening your browser...
+cd /d "%REPO_DIR%"
 `;
 
   if (!analysis.isExecutable || analysis.projectType === 'library' || analysis.projectType === 'documentation') {
@@ -90,12 +103,12 @@ endlocal
     const agentCmd = selectedAgent?.softwareId === 'claude-code' ? 'claude' : 'codex';
     const agentName = selectedAgent?.name ?? 'OpenAI Codex CLI';
 
-    return `${preamble}echo Starting ${agentName} inside the project workspace...
+    return `${preamble}echo Starting ${agentName} inside ${safeRepoName}...
 echo Tip: Ensure you have signed in or configured your API key before starting.
 echo.
 where ${agentCmd} >nul 2>nul
 if errorlevel 1 (
-  echo [ERROR] '${agentCmd}' was not found. Delete setup\\.setup-complete and re-run RUN.bat.
+  echo [ERROR] '${agentCmd}' was not found. Delete ${safeRepoName}\\_repoready\\.setup-complete and re-run START-${safeRepoName}.bat.
   pause
   exit /b 1
 )
@@ -117,12 +130,8 @@ if errorlevel 1 (
 )
 `
       : '';
-    return `${preamble}echo Launching: ${primaryLaunch.label}
-echo Command: ${launchCmd}
-echo Source: ${primaryLaunch.sourceFile}
-echo.
-if exist "package.json" if not exist "node_modules" (
-  echo [ERROR] Dependencies are not installed yet. Delete setup\\.setup-complete and re-run RUN.bat.
+    return `${preamble}if exist "package.json" if not exist "node_modules" (
+  echo [ERROR] Dependencies are not installed yet. Delete ${safeRepoName}\\_repoready\\.setup-complete and re-run START-${safeRepoName}.bat.
   pause
   exit /b 1
 )
@@ -136,7 +145,7 @@ if defined CONDA_ENV call conda activate %CONDA_ENV%
 :skip_conda
 if not exist ".env" goto :skip_env_check
 findstr /R /I "your_api_key CHANGEME REPLACE_ME sk-xxx" ".env" >nul 2>nul
-if not errorlevel 1 echo [WARNING] project\\.env still contains placeholder API keys. Update project\\.env if the app fails to connect.
+if not errorlevel 1 echo [WARNING] ${safeRepoName}\\.env still contains placeholder API keys. Update ${safeRepoName}\\.env if the app fails to connect.
 :skip_env_check
 ${dockerCheck}set HOST=127.0.0.1
 set STREAMLIT_SERVER_ADDRESS=127.0.0.1
@@ -150,7 +159,7 @@ endlocal
   return `${preamble}echo No single verified launch command was detected automatically for this repository.
 echo Opening USER-GUIDE.html and the project folder so you can follow the documented steps.
 start "" "%~dp0USER-GUIDE.html"
-explorer "%~dp0project"
+explorer "%REPO_DIR%"
 pause
 endlocal
 `;

@@ -230,12 +230,13 @@ export const App: React.FC = () => {
       if (res.error) {
         setError(res.error);
       } else {
+        const safeRepoName = sanitizeFolderName(analysis.repo.repo);
         const setupEntry =
           device.os === 'macos'
-            ? 'RUN.command'
+            ? `Start ${safeRepoName}.app`
             : device.os === 'linux'
-              ? 'RUN.sh'
-              : 'RUN.bat';
+              ? `START-${safeRepoName}.desktop`
+              : `START-${safeRepoName}.bat`;
         setStatusMessage(
           pkg.repoDownloadWarning
             ? `Setup ZIP downloaded with warning: ${pkg.repoDownloadWarning}`

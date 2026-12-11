@@ -3,6 +3,7 @@ import type { RepoSnapshot } from '../src/core/github-client';
 import { analyzeRepositorySnapshot } from '../src/core/repository-analyzer';
 import {
   analyzeRepositorySecurity,
+  formatRiskLabel,
   generateSecurityAuditMarkdown,
 } from '../src/core/security-scanner';
 
@@ -67,7 +68,10 @@ describe('security-scanner', () => {
     expect(nodeSource?.linuxPackages).toContain('nodejs');
 
     const md = generateSecurityAuditMarkdown(analysis, report);
-    expect(md).toContain('Trust Score:');
+    expect(formatRiskLabel('low')).toBe('Safe');
+    expect(formatRiskLabel('moderate')).toBe('Medium');
+    expect(formatRiskLabel('high')).toBe('Not Safe');
+    expect(md).toContain(`Safe (${report.trustScore}/100)`);
     expect(md).toContain('OpenJS.NodeJS.LTS');
   });
 

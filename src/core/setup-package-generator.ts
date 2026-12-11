@@ -42,7 +42,14 @@ export async function buildCompleteSetupPackage(
   const root = outZip.folder(rootFolder)!;
 
   const isUnix = device.os === 'macos' || device.os === 'linux';
-  const userGuideHtml = generateUserGuideHtml(analysis, device, compatibility, selectedRequirements, securityAudit);
+  const requireConfirm = securityAudit?.riskLevel === 'high';
+  const userGuideHtml = generateUserGuideHtml(
+    analysis,
+    device,
+    compatibility,
+    selectedRequirements,
+    securityAudit
+  );
 
   const requirementsManifest = {
     generatedBy: 'RepoReady 1.0.0',
@@ -65,58 +72,52 @@ export async function buildCompleteSetupPackage(
     securityWarnings: analysis.securityWarnings,
   };
 
-  const setupFolder = root.folder('setup')!;
-  setupFolder.file('REQUIREMENTS.json', JSON.stringify(requirementsManifest, null, 2));
+  // 3-item root: 1) Launcher, 2) USER-GUIDE.html, 3) <repo>/ (with <repo>/_repoready/)
+  const repoFolder = root.folder(safeRepoName)!;
+  const rrFolder = repoFolder.folder('_repoready')!;
+  rrFolder.file('REQUIREMENTS.json', JSON.stringify(requirementsManifest, null, 2));
+  if (securityAudit) {
+    rrFolder.file('SECURITY-AUDIT.md', generateSecurityAuditMarkdown(analysis, securityAudit));
+  }
 
-  if (isUnix) {
-    const unix = generateUnixScripts(analysis, device, selectedRequirements);
-    root.file(unix.runFilename, unix.runScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
-    setupFolder.file('install.sh', unix.installHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
-    setupFolder.file('verify.sh', unix.verifyHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+  if (device.os === 'macos') {
+    const unix = generateUnixScripts(analysis, device, selectedRequirements, requireConfirm);
+    const appFolder = root.folder(unix.macAppBundleName!)!;
+    const contentsFolder = appFolder.folder('Contents')!;
+    contentsFolder.file('Info.plist', unix.macInfoPlist!);
+    contentsFolder.folder('MacOS')!.file('run', unix.macAppRunner!, { unixPermissions: '755' });
+    contentsFolder.folder('Resources')!.file('AppIcon.icns', unix.macAppIcon!);
+
+    rrFolder.file('run.sh', unix.runScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    rrFolder.file('install.sh', unix.installHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    rrFolder.file('verify.sh', unix.verifyHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+  } else if (device.os === 'linux') {
+    const unix = generateUnixScripts(analysis, device, selectedRequirements, requireConfirm);
+    root.file(unix.linuxDesktopFilename!, unix.linuxDesktopEntry!.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+
+    rrFolder.file('run.sh', unix.runScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    rrFolder.file('install.sh', unix.installHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    rrFolder.file('verify.sh', unix.verifyHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
   } else {
-    const { setupBat: _unused, installPs1, configurePs1 } = generateSetupScripts(analysis, selectedRequirements);
-    const { verifyBat: _unusedVerify, verifyPs1 } = generateVerifyScripts(analysis, selectedRequirements);
-    const runBat = generateLaunchScript(analysis, selectedRequirements);
+    const { installPs1, configurePs1, runInstallPs1 } = generateSetupScripts(analysis, selectedRequirements, requireConfirm);
+    const { verifyPs1 } = generateVerifyScripts(analysis, selectedRequirements);
+    const startBat = generateLaunchScript(analysis, selectedRequirements, requireConfirm);
 
-    root.file('RUN.bat', runBat.replace(/\r?\n/g, '\r\n'));
+    root.file(`START-${safeRepoName}.bat`, startBat.replace(/\r?\n/g, '\r\n'));
 
     const encodePs1 = (content: string) => {
       const crlf = content.replace(/\r?\n/g, '\r\n');
       return crlf.startsWith('\uFEFF') ? crlf : `\uFEFF${crlf}`;
     };
 
-    setupFolder.file('install.ps1', encodePs1(installPs1));
-    setupFolder.file('configure.ps1', encodePs1(configurePs1));
-    setupFolder.file('verify.ps1', encodePs1(verifyPs1));
+    rrFolder.file('install.ps1', encodePs1(installPs1));
+    rrFolder.file('configure.ps1', encodePs1(configurePs1));
+    rrFolder.file('verify.ps1', encodePs1(verifyPs1));
+    rrFolder.file('run-install.ps1', encodePs1(runInstallPs1));
   }
 
-  const runEntry = device.os === 'macos' ? 'RUN.command' : device.os === 'linux' ? 'RUN.sh' : 'RUN.bat';
-  const auditSection = securityAudit
-    ? `\n## Trust & Security Audit\n- **Trust Score:** ${securityAudit.trustScore}/100 (${securityAudit.riskLevel.toUpperCase()} Risk)\n- **Findings:** ${securityAudit.findings.length} item(s) — see \`SECURITY-AUDIT.md\` for full details.\n`
-    : '';
-
-  const packageReadme = `# RepoReady Setup Package: ${analysis.repo.fullName}
-
-Pinned Commit: \`${analysis.repo.commitSha}\`
-
-## Quick Start
-1. Extract this entire ZIP archive to a folder.
-2. ${device.os === 'linux' ? `Run \`chmod +x ${runEntry} && ./${runEntry}\`` : `Double-click \`${runEntry}\``} to automatically install missing dependencies, verify your environment, and launch the project.
-3. Subsequent runs of \`${runEntry}\` detect \`setup/.setup-complete\`, skip redundant setup, and go straight to quick verification and launch (delete \`setup/.setup-complete\` if you ever want to re-run setup).
-
-For detailed instructions, open \`USER-GUIDE.html\` in your browser.
-${auditSection}
-## macOS Note
-If macOS Gatekeeper blocks your first double-click on an unsigned \`.command\` file, right-click \`RUN.command\` and choose **Open** once. Once opened, quarantine flags on sibling scripts in this folder are cleared automatically.
-`;
-
-  root.file('README.md', packageReadme);
   root.file('USER-GUIDE.html', userGuideHtml);
-  if (securityAudit) {
-    root.file('SECURITY-AUDIT.md', generateSecurityAuditMarkdown(analysis, securityAudit));
-  }
 
-  const projectFolder = root.folder('project')!;
   let includedRepoFiles = 0;
   let skippedUnsafeFiles = 0;
   let repoDownloadWarning: string | undefined;
@@ -154,23 +155,23 @@ If macOS Gatekeeper blocks your first double-click on an unsigned \`.command\` f
       const isShellScript = safePath.endsWith('.sh') || safePath.endsWith('.command');
       if (isShellScript) {
         const text = await entry.async('string');
-        projectFolder.file(safePath, text.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+        repoFolder.file(safePath, text.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
       } else {
         const content = await entry.async('uint8array');
-        projectFolder.file(safePath, content);
+        repoFolder.file(safePath, content);
       }
       includedRepoFiles++;
     }
   } catch (err) {
     repoDownloadWarning =
       err instanceof Error
-        ? `Could not bundle repository source files automatically (${err.message}). Download the repository ZIP separately and extract it into the project/ folder.`
+        ? `Could not bundle repository source files automatically (${err.message}). Download the repository ZIP separately and extract it into the ${safeRepoName}/ folder.`
         : 'Could not bundle repository source files automatically.';
-    projectFolder.file(
+    repoFolder.file(
       'DOWNLOAD-REPO-README.txt',
       `Download the pinned source code from:
 ${getPinnedZipArchiveUrl(analysis.repo.owner, analysis.repo.repo, analysis.repo.commitSha)}
-and extract its contents into this project/ folder.
+and extract its contents into this ${safeRepoName}/ folder.
 `
     );
   }

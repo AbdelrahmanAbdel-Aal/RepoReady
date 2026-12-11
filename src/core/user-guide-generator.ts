@@ -1,5 +1,13 @@
-import type { CompatibilityReport, DeviceInfo, DetectedRequirement, RepositoryAnalysis, SecurityAuditReport } from '../types';
+import type {
+  CompatibilityReport,
+  DetectedRequirement,
+  DeviceInfo,
+  RepositoryAnalysis,
+  SecurityAuditReport,
+} from '../types';
 import { formatDeviceLabel } from './device-detection';
+import { formatRiskLabel } from './security-scanner';
+import { sanitizeFolderName } from './security-validator';
 
 function escapeHtml(text: string): string {
   return text
@@ -14,108 +22,105 @@ export function generateUserGuideHtml(
   analysis: RepositoryAnalysis,
   device: DeviceInfo,
   compatibility: CompatibilityReport,
-  selectedRequirements: DetectedRequirement[],
+  _selectedRequirements: DetectedRequirement[],
   securityAudit?: SecurityAuditReport
 ): string {
-  const reqRows = selectedRequirements.length
-    ? selectedRequirements
-        .map(
-          (r) => `<tr>
-            <td><strong>${escapeHtml(r.name)}</strong></td>
-            <td>${escapeHtml(r.requiredVersion ?? r.recommendedVersion ?? 'Latest compatible')}</td>
-            <td>${escapeHtml(r.status)}</td>
-            <td>${escapeHtml(r.evidence.map((e) => e.sourceFile).join(', '))}</td>
-          </tr>`
-        )
-        .join('')
-    : '<tr><td colspan="4">No external software runtime required.</td></tr>';
+  const safeRepoName = sanitizeFolderName(analysis.repo.repo);
+  const platformName = device.os === 'macos' ? 'macOS' : device.os === 'linux' ? 'Linux' : 'Windows';
+  const launcherName =
+    device.os === 'macos'
+      ? `Start ${safeRepoName}.app`
+      : device.os === 'linux'
+        ? `START-${safeRepoName}.desktop`
+        : `START-${safeRepoName}.bat`;
 
-  const accountsHtml = analysis.accountsAndKeys.length
-    ? `<ul>${analysis.accountsAndKeys.map((a) => `<li>${escapeHtml(a)}</li>`).join('')}</ul>`
-    : '<p>No external API keys or paid accounts were detected in the repository files.</p>';
+  const riskLabel = securityAudit ? formatRiskLabel(securityAudit.riskLevel) : 'Safe';
+  const riskClass =
+    !securityAudit || securityAudit.riskLevel === 'low'
+      ? 'pill-safe'
+      : securityAudit.riskLevel === 'moderate'
+        ? 'pill-medium'
+        : 'pill-danger';
 
-  const manualStepsHtml = analysis.manualSteps.length
-    ? `<ol>${analysis.manualSteps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
-    : '<p>No extra manual configuration steps were detected beyond running setup.</p>';
+  const officialSourceRows = securityAudit?.officialSources.length
+    ? securityAudit.officialSources
+        .map((s) => {
+          const pkgId =
+            device.os === 'macos'
+              ? s.macosBrew ?? s.npmGlobalPackage ?? 'Official site'
+              : device.os === 'linux'
+                ? s.linuxPackages ?? s.npmGlobalPackage ?? 'Official site'
+                : s.windowsWinget ?? s.npmGlobalPackage ?? 'Official site';
+          return `<li><strong>${escapeHtml(s.name)}</strong>: <code>${escapeHtml(pkgId)}</code> (${s.verified ? 'Verified Official Source' : 'Official Website'})</li>`;
+        })
+        .join('\n')
+    : '<li>No third-party runtime packages required.</li>';
+
+  const riskMessage =
+    !securityAudit || securityAudit.riskLevel === 'low'
+      ? 'Verified official sources · No malicious scripts detected'
+      : securityAudit.riskLevel === 'moderate'
+        ? 'Minor configuration warnings · Safe for standard local use'
+        : 'High-risk patterns detected · Review the full security report before running';
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>User Guide — ${escapeHtml(analysis.repo.fullName)} | RepoReady</title>
+  <title>RepoReady Guide — ${escapeHtml(analysis.repo.fullName)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #e6edf3; line-height: 1.6; max-width: 860px; margin: 0 auto; padding: 32px 20px; }
-    h1, h2 { color: #ffffff; border-bottom: 1px solid #30363d; padding-bottom: 8px; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 18px 20px; margin: 16px 0; }
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1f6feb33; color: #58a6ff; border: 1px solid #1f6feb; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #30363d; font-size: 14px; }
-    th { color: #8b949e; }
-    code { background: #0d1117; padding: 2px 6px; border-radius: 4px; border: 1px solid #30363d; font-size: 13px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 820px; margin: 36px auto; padding: 0 20px; line-height: 1.6; color: #e6edf3; background: #0d1117; }
+    h1, h2, h3 { color: #f0f6fc; margin-top: 0; }
     a { color: #58a6ff; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 20px; margin: 16px 0; }
+    .hero { background: linear-gradient(135deg, #161b22 0%, #132238 100%); border: 1px solid #2f81f7; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1f6feb33; color: #79c0ff; border: 1px solid #1f6feb66; margin-right: 6px; }
+    .pill-safe { background: #23863633; color: #3fb950; border-color: #23863688; }
+    .pill-medium { background: #9e6a0333; color: #d29922; border-color: #9e6a0388; }
+    .pill-danger { background: #da363333; color: #f85149; border-color: #da363388; }
+    .launcher-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px 14px; font-size: 15px; font-weight: 600; color: #f0f6fc; margin: 10px 0; }
+    .folder-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px 16px; margin-top: 14px; }
+    .folder-box ul { margin: 6px 0 0 0; padding-left: 18px; }
+    code { background: #0d1117; padding: 2px 6px; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; border: 1px solid #30363d; }
   </style>
 </head>
 <body>
-  <h1>${escapeHtml(analysis.repo.fullName)} — Beginner User Guide</h1>
-  <p><span class="badge">Project Type: ${escapeHtml(analysis.projectType)}</span> <span class="badge">Target Device: ${escapeHtml(formatDeviceLabel(device))}</span> <span class="badge">Status: ${escapeHtml(compatibility.summary)}</span></p>
-
   <div class="card">
-    <h2>1. What This Project Does</h2>
+    <div style="margin-bottom: 10px;">
+      <span class="pill">RepoReady Welcome Dashboard</span>
+      <span class="pill">${escapeHtml(platformName)}</span>
+      <span class="pill ${riskClass}">Security Check: ${escapeHtml(riskLabel)}</span>
+    </div>
+    <h1>${escapeHtml(analysis.repo.fullName)}</h1>
     <p>${escapeHtml(analysis.purpose)}</p>
-    <p><strong>Source Repository:</strong> <a href="${escapeHtml(analysis.repo.htmlUrl)}">${escapeHtml(analysis.repo.htmlUrl)}</a> (Pinned commit: <code>${escapeHtml(analysis.repo.commitSha.slice(0, 10))}</code>)</p>
+    <p><strong>Source:</strong> <a href="${escapeHtml(analysis.repo.htmlUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(analysis.repo.htmlUrl)}</a> · <strong>Commit:</strong> <code>${escapeHtml(analysis.repo.commitSha.slice(0, 10))}</code> · <strong>Target Device:</strong> ${escapeHtml(formatDeviceLabel(device))} (${escapeHtml(compatibility.level)})</p>
+  </div>
+
+  <div class="card hero">
+    <h2>1-Step Launch</h2>
+    <p>Extract this entire ZIP folder, then double-click:</p>
+    <div class="launcher-box">${escapeHtml(launcherName)}</div>
+    <p>On your first run, RepoReady automatically installs dependencies, verifies your environment, and opens the project. <strong>Repeat runs skip setup and launch immediately.</strong>${device.os === 'macos' ? ' <em>macOS tip:</em> if Gatekeeper prompts on the first click, right-click <code>' + escapeHtml(launcherName) + '</code> &rarr; <strong>Open</strong> once.' : ''}</p>
+    <div class="folder-box">
+      <strong>What's inside this folder?</strong>
+      <ul>
+        <li><code>${escapeHtml(launcherName)}</code> &mdash; Your one-click launcher to set up and start the app.</li>
+        <li><code>USER-GUIDE.html</code> &mdash; This welcome and security overview page.</li>
+        <li><code>${escapeHtml(safeRepoName)}/</code> folder &mdash; Contains the project's source files. You don't need to open this folder if you just want to run the app.</li>
+      </ul>
+    </div>
   </div>
 
   <div class="card">
-    <h2>2. What You Need</h2>
-    <table>
-      <thead><tr><th>Software</th><th>Version</th><th>Type</th><th>Detected From</th></tr></thead>
-      <tbody>${reqRows}</tbody>
-    </table>
+    <h2>Security &amp; Official Sources</h2>
+    <p><span class="pill ${riskClass}">${escapeHtml(riskLabel)}</span> ${escapeHtml(riskMessage)}</p>
+    <h3>Verified Official Package Managers (${escapeHtml(platformName)})</h3>
+    <ul>${officialSourceRows}</ul>
+    <p style="color:#8b949e;font-size:12px;margin-bottom:0;">For technical details and dependency advisories, see <code>${escapeHtml(safeRepoName)}/_repoready/SECURITY-AUDIT.md</code> or click <strong>Export Security Report</strong> in the RepoReady extension.</p>
   </div>
 
-  <div class="card">
-    <h2>3. How to Install and Start (${escapeHtml(device.os === 'macos' ? 'macOS' : device.os === 'linux' ? 'Linux' : 'Windows')})</h2>
-    <ol>
-      <li>Make sure you have <strong>extracted</strong> the entire ZIP folder (do not run files directly from inside the ZIP preview).</li>
-      ${
-        device.os === 'macos'
-          ? `<li>Double-click <code>RUN.command</code> (or run <code>chmod +x RUN.command &amp;&amp; ./RUN.command</code> in Terminal). On your first run, if macOS Gatekeeper warns about an unsigned script, right-click <code>RUN.command</code> → <strong>Open</strong> once.</li>
-      <li>On the first run, <code>RUN.command</code> installs missing dependencies, verifies your environment, and launches the project. Subsequent runs skip setup automatically via <code>setup/.setup-complete</code>.</li>`
-          : device.os === 'linux'
-            ? `<li>Open a terminal in the extracted folder and run <code>chmod +x RUN.sh &amp;&amp; ./RUN.sh</code>.</li>
-      <li>On the first run, <code>RUN.sh</code> installs missing dependencies, verifies your environment, and launches the project. Subsequent runs skip setup automatically via <code>setup/.setup-complete</code>.</li>`
-            : `<li>Double-click <code>RUN.bat</code>. Review the listed installation actions and approve them to continue.</li>
-      <li>On the first run, <code>RUN.bat</code> installs missing dependencies, refreshes your PATH, verifies your environment, and launches the project. Subsequent runs skip setup automatically via <code>setup\\.setup-complete</code>.</li>`
-      }
-    </ol>
-  </div>
-
-  ${
-    securityAudit
-      ? `<div class="card">
-    <h2>4. Trust &amp; Security Audit Summary</h2>
-    <p><strong>Trust Score:</strong> ${securityAudit.trustScore}/100 (${escapeHtml(securityAudit.riskLevel.toUpperCase())} Risk) · <strong>Findings:</strong> ${securityAudit.findings.length} item(s). See <code>SECURITY-AUDIT.md</code> for full details.</p>
-  </div>`
-      : ''
-  }
-
-  <div class="card">
-    <h2>${securityAudit ? '5' : '4'}. Accounts, API Keys &amp; Manual Steps</h2>
-    ${accountsHtml}
-    ${manualStepsHtml}
-  </div>
-
-  <div class="card">
-    <h2>${securityAudit ? '6' : '5'}. Common Errors &amp; Quick Fixes</h2>
-    <ul>
-      <li><strong>Re-running setup:</strong> Delete <code>setup/.setup-complete</code> and run <code>${device.os === 'macos' ? 'RUN.command' : device.os === 'linux' ? 'RUN.sh' : 'RUN.bat'}</code> again to force a full reinstall.</li>
-      <li><strong>Windows SmartScreen / macOS Gatekeeper:</strong> Scripts generated locally are unsigned. On Windows, unblock the ZIP in Properties before extracting; on macOS, right-click <code>RUN.command</code> → <strong>Open</strong> once.</li>
-      <li><strong>Missing API key or login:</strong> Check <code>project/.env</code> and the account section above; RepoReady never asks for or stores your private credentials.</li>
-    </ul>
-  </div>
-
-  <p style="color:#8b949e;font-size:12px;">Generated locally by RepoReady. GitHub repositories are third-party code — always review scripts before approving system installations.</p>
+  <p style="color:#8b949e;font-size:12px;">Generated locally by RepoReady. GitHub repositories are third-party code — always review security findings before running untrusted code.</p>
 </body>
 </html>
 `;

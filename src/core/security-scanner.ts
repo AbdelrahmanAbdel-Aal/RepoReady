@@ -591,16 +591,17 @@ export async function analyzeRepositorySecurity(
   };
 }
 
+export function formatRiskLabel(riskLevel: AuditRiskLevel): string {
+  if (riskLevel === 'low') return 'Safe';
+  if (riskLevel === 'moderate') return 'Medium';
+  return 'Not Safe';
+}
+
 export function generateSecurityAuditMarkdown(
   analysis: RepositoryAnalysis,
   audit: SecurityAuditReport
 ): string {
-  const riskLabel =
-    audit.riskLevel === 'low'
-      ? 'Low Risk'
-      : audit.riskLevel === 'moderate'
-        ? 'Moderate Risk'
-        : 'High Risk';
+  const riskLabel = formatRiskLabel(audit.riskLevel);
 
   const findingsMd =
     audit.findings.length === 0
@@ -627,7 +628,7 @@ export function generateSecurityAuditMarkdown(
 - **Repository:** ${analysis.repo.fullName}
 - **Pinned Commit:** \`${analysis.repo.commitSha}\`
 - **Audited At:** ${audit.auditedAt}
-- **Trust Score:** **${audit.trustScore}/100 (${riskLabel})**
+- **Trust Score:** **${riskLabel} (${audit.trustScore}/100)**
 - **OSV.dev CVE Check:** ${audit.osvStatus === 'checked' ? `Checked ${audit.osvQueriedCount} dependencies (${audit.osvVulnerabilityCount} vulnerabilities found)` : 'Unavailable (offline or rate-limited)'}
 
 ## Category Breakdown

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, FileText, ShieldCheck, Wrench } from 'lucide-react';
 import type { CompatibilityReport, OperatingSystem, RepositoryAnalysis } from '../../types';
 
+import { sanitizeFolderName } from '../../core/security-validator';
+
 interface DetailsAccordionProps {
   analysis: RepositoryAnalysis;
   compatibility: CompatibilityReport;
@@ -15,6 +17,7 @@ export const DetailsAccordion: React.FC<DetailsAccordionProps> = ({
 }) => {
   const [openKey, setOpenKey] = useState<string | null>('guide');
   const toggle = (key: string) => setOpenKey((cur) => (cur === key ? null : key));
+  const safeRepoName = sanitizeFolderName(analysis.repo.repo);
 
   return (
     <section className="card">
@@ -33,18 +36,18 @@ export const DetailsAccordion: React.FC<DetailsAccordionProps> = ({
               <li>Extract the downloaded ZIP file to a folder.</li>
               {os === 'macos' ? (
                 <>
-                  <li>Double-click <code>RUN.command</code> (first time: right-click → <strong>Open</strong>).</li>
-                  <li>First run installs dependencies, verifies tools, and launches ({analysis.projectType}); repeat runs launch directly.</li>
+                  <li>Double-click <code>Start {safeRepoName}.app</code> (first time: right-click → <strong>Open</strong>).</li>
+                  <li>First run sets up dependencies in <code>{safeRepoName}/</code> and launches ({analysis.projectType}); repeat runs open immediately.</li>
                 </>
               ) : os === 'linux' ? (
                 <>
-                  <li>Run <code>chmod +x RUN.sh &amp;&amp; ./RUN.sh</code> in your terminal.</li>
-                  <li>First run installs dependencies, verifies tools, and launches ({analysis.projectType}); repeat runs launch directly.</li>
+                  <li>Run or double-click <code>START-{safeRepoName}.desktop</code> (or run <code>./{safeRepoName}/_repoready/run.sh</code>).</li>
+                  <li>First run sets up dependencies in <code>{safeRepoName}/</code> and launches ({analysis.projectType}); repeat runs open immediately.</li>
                 </>
               ) : (
                 <>
-                  <li>Double-click <code>RUN.bat</code> and approve required installations.</li>
-                  <li>First run installs dependencies, verifies tools, and launches ({analysis.projectType}); repeat runs launch directly.</li>
+                  <li>Double-click <code>START-{safeRepoName}.bat</code>.</li>
+                  <li>First run sets up dependencies in <code>{safeRepoName}/</code> and launches ({analysis.projectType}); repeat runs open immediately.</li>
                 </>
               )}
             </ol>

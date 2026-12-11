@@ -6,11 +6,13 @@ export interface SetupScriptsBundle {
   setupBat: string;
   installPs1: string;
   configurePs1: string;
+  runInstallPs1: string;
 }
 
 export function generateSetupScripts(
   analysis: RepositoryAnalysis,
-  selectedRequirements: DetectedRequirement[]
+  selectedRequirements: DetectedRequirement[],
+  requireConfirm = false
 ): SetupScriptsBundle {
   const repoTitle = escapePowerShellSingleQuote(analysis.repo.fullName);
   const safeInstallCommands = analysis.installCommands.filter((c) => c.safe && validateCommandSafety(c.command).safe);
@@ -55,28 +57,29 @@ export function generateSetupScripts(
     )
     .join(",\n");
 
-  const setupBat = `@echo off
-setlocal
-title RepoReady Setup - ${analysis.repo.repo}
-echo ============================================================
-echo   RepoReady Guided Setup: ${analysis.repo.fullName}
-echo   Pinned Commit: ${analysis.repo.commitSha.slice(0, 10)}
-echo ============================================================
-echo.
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup\\install.ps1"
-echo.
-echo Setup finished. Review the output above (and setup-report.txt).
-pause
-endlocal
-`;
+  const setupBat = '';
+
+  const approvalBlock = requireConfirm
+    ? `  $answer = Read-Host "High-risk security warnings were flagged. Approve these installations? (y/N)"
+  if ($answer -match '^[Yy]') {`
+    : `  $answer = 'Y'
+  if ($true) {`;
+
+  const projApprovalBlock = requireConfirm
+    ? `  $projAnswer = Read-Host "Run project dependency commands inside project folder? (y/N)"
+  if ($projAnswer -match '^[Yy]') {`
+    : `  if ($true) {`;
 
   const installPs1 = `# RepoReady Guided Installer for ${repoTitle}
-# Generated using validated templates. No changes are applied without your approval.
 $ErrorActionPreference = 'Continue'
-$RootDir = Split-Path -Parent $PSScriptRoot
-$ProjectDir = Join-Path $RootDir 'project'
-$ReportPath = Join-Path $RootDir 'setup-report.txt'
+$env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
+$env:CI = 'true'
+$env:NPM_CONFIG_YES = 'true'
+$env:PIP_NO_INPUT = '1'
+$ProjectDir = Split-Path -Parent $PSScriptRoot
+$ReportPath = Join-Path $PSScriptRoot 'setup-report.txt'
 $ReportLines = [System.Collections.Generic.List[string]]::new()
+$SetupErrors = 0
 
 function Log-Line([string]$Msg, [string]$Color = 'White') {
   Write-Host $Msg -ForegroundColor $Color
@@ -120,34 +123,36 @@ if ($MissingTools.Count -gt 0) {
   }
 
   $hasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
-  $answer = Read-Host "Approve these installations? (Y/N)"
-  if ($answer -match '^[Yy]') {
+${approvalBlock}
     foreach ($m in $MissingTools) {
       if ($m.WingetId) {
         if ($hasWinget) {
           Log-Line "Installing $($m.Name) via WinGet..." 'Cyan'
-          & winget install --id $m.WingetId --exact --accept-source-agreements --accept-package-agreements
+          & winget install --id $m.WingetId --exact --accept-source-agreements --accept-package-agreements --disable-interactivity
           if ($LASTEXITCODE -eq 0) {
             Log-Line "  [INSTALLED] $($m.Name)" 'Green'
             $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
           } else {
             Log-Line "  [FAILED] $($m.Name). Official page: $($m.DownloadPage)" 'Red'
+            $SetupErrors++
           }
         } else {
           Log-Line "  [MANUAL] WinGet not found. Please install $($m.Name) from: $($m.DownloadPage)" 'Yellow'
+          $SetupErrors++
         }
       } elseif ($m.NpmPkg) {
         if (Get-Command npm -ErrorAction SilentlyContinue) {
           Log-Line "Installing $($m.Name) via npm..." 'Cyan'
           & npm install -g $m.NpmPkg
+          if ($LASTEXITCODE -ne 0) { $SetupErrors++ }
         } else {
           Log-Line "  [DEFERRED] Install Node.js first, restart your terminal, then run: npm install -g $($m.NpmPkg)" 'Yellow'
+          $SetupErrors++
         }
       } else {
         Log-Line "  [MANUAL] Download $($m.Name) from: $($m.DownloadPage)" 'Yellow'
       }
     }
-    $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
   } else {
     Log-Line "Skipped automatic software installation at user request." 'Yellow'
   }
@@ -167,12 +172,11 @@ if ($ProjectSteps.Count -eq 0) {
   foreach ($step in $ProjectSteps) {
     Log-Line "  - $($step.Label): $($step.Command) (from $($step.Source))" 'White'
   }
-  $projAnswer = Read-Host "Run project dependency commands inside .\\project? (Y/n)"
-  if ($projAnswer -notmatch '^[Nn]') {
+${projApprovalBlock}
     Push-Location $ProjectDir
     try {
       foreach ($step in $ProjectSteps) {
-        if ($step.Command -match '(?i)\bdocker(-compose)?\b') {
+        if ($step.Command -match '(?i)\\bdocker(-compose)?\\b') {
           docker info *> $null
           if ($LASTEXITCODE -ne 0) {
             Log-Line "[WAIT] Docker daemon is not running. Please start Docker Desktop and wait until it is ready." 'Yellow'
@@ -180,11 +184,12 @@ if ($ProjectSteps.Count -eq 0) {
           }
         }
         Log-Line "Running: $($step.Command)" 'Cyan'
-        & cmd /c $step.Command
+        & cmd /c "$($step.Command) < nul"
         if ($LASTEXITCODE -eq 0) {
           Log-Line "  [OK] $($step.Label)" 'Green'
         } else {
-          Log-Line "  [WARN] Command exited with code $LASTEXITCODE" 'Yellow'
+          Log-Line "  [ERROR] Command exited with code $LASTEXITCODE" 'Red'
+          $SetupErrors++
         }
       }
     } finally {
@@ -212,6 +217,9 @@ if (-not (Test-Path $EnvFile)) {
 
 $ReportLines | Out-File -FilePath $ReportPath -Encoding UTF8
 Log-Line "Saved installation report to: $ReportPath" 'Cyan'
+if ($SetupErrors -gt 0) {
+  exit 1
+}
 `;
 
   const selectedAgent = selectedRequirements.find((r) => r.registryEntry?.category === 'ai-agent');
@@ -225,15 +233,7 @@ Log-Line "Saved installation report to: $ReportPath" 'Cyan'
         return `
 Write-Host "MCP Server detected: ${server}" -ForegroundColor Cyan
 Write-Host "  Source: ${escapePowerShellSingleQuote(mcp.sourceFile)}" -ForegroundColor Gray
-${hint ? `Write-Host "  Documented Codex command: ${hint}" -ForegroundColor White
-$mcpApprove = Read-Host "Configure MCP server '${server}' for Codex now? (Y/N)"
-if ($mcpApprove -match '^[Yy]') {
-  if (Get-Command codex -ErrorAction SilentlyContinue) {
-    & cmd /c '${hint}'
-  } else {
-    Write-Host "  [NOTE] 'codex' is not in PATH yet. Restart your terminal after installing Codex and run: ${hint}" -ForegroundColor Yellow
-  }
-}` : `Write-Host "  Follow the repository documentation (${escapePowerShellSingleQuote(mcp.sourceFile)}) to connect '${server}' MCP to Codex." -ForegroundColor Yellow`}
+${hint ? `Write-Host "  Documented Codex command: ${hint}" -ForegroundColor White` : `Write-Host "  Follow the repository documentation (${escapePowerShellSingleQuote(mcp.sourceFile)}) to connect '${server}' MCP to Codex." -ForegroundColor Yellow`}
 `;
       }
       if (selectedAgent?.softwareId === 'claude-code') {
@@ -251,8 +251,7 @@ Write-Host "  Follow the repository documentation (${escapePowerShellSingleQuote
     .join('\n');
 
   const configurePs1 = `# RepoReady Project Configuration for ${repoTitle}
-$RootDir = Split-Path -Parent $PSScriptRoot
-$ProjectDir = Join-Path $RootDir 'project'
+$ProjectDir = Split-Path -Parent $PSScriptRoot
 
 Write-Host "--- Project Configuration ---" -ForegroundColor Cyan
 
@@ -263,5 +262,34 @@ Write-Host "Manual accounts / credentials documented by this repository:" -Foreg
 ${accountsBlock}` : ''}
 `;
 
-  return { setupBat, installPs1, configurePs1 };
+  const runInstallPs1 = `# RepoReady Progress Wrapper for ${repoTitle}
+$InstallScript = Join-Path $PSScriptRoot 'install.ps1'
+$LogFile = Join-Path $PSScriptRoot 'install.log'
+$CmdArgs = '/c powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $InstallScript + '" > "' + $LogFile + '" 2>&1 < nul'
+$Proc = Start-Process -FilePath 'cmd.exe' -ArgumentList $CmdArgs -NoNewWindow -PassThru
+$Sw = [Diagnostics.Stopwatch]::StartNew()
+while (-not $Proc.HasExited) {
+  $Pct = [Math]::Min(95, [Math]::Max(5, [int][Math]::Round(95 * (1 - [Math]::Exp(-$Sw.Elapsed.TotalSeconds / 15)))))
+  $Filled = [int][Math]::Floor($Pct / 5)
+  $Bar = ('#' * $Filled) + ('-' * (20 - $Filled))
+  [Console]::Write([char]13 + '    [' + $Bar + '] ' + $Pct.ToString().PadLeft(3) + '%  Installing dependencies...   ')
+  Start-Sleep -Milliseconds 500
+}
+$Proc.WaitForExit()
+$ExitCode = if ($null -eq $Proc.ExitCode) { 0 } else { [int]$Proc.ExitCode }
+if ($ExitCode -eq 0) {
+  [Console]::WriteLine([char]13 + '    [####################] 100%  Dependencies installed!      ')
+  exit 0
+} else {
+  [Console]::WriteLine('')
+  Write-Host ''
+  Write-Host '[ERROR] Setup failed. Recent log output:' -ForegroundColor Red
+  if (Test-Path $LogFile) {
+    Get-Content -Path $LogFile -Tail 20
+  }
+  exit 1
+}
+`;
+
+  return { setupBat, installPs1, configurePs1, runInstallPs1 };
 }
