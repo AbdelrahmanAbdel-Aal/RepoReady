@@ -33,21 +33,18 @@ export const DetailsAccordion: React.FC<DetailsAccordionProps> = ({
               <li>Extract the downloaded ZIP file to a folder.</li>
               {os === 'macos' ? (
                 <>
-                  <li>Double-click <code>1-SETUP.command</code> (or run <code>chmod +x *.command &amp;&amp; ./1-SETUP.command</code>).</li>
-                  <li>Run <code>2-VERIFY.command</code> to check your setup.</li>
-                  <li>Run <code>3-START.command</code> to launch ({analysis.projectType}).</li>
+                  <li>Double-click <code>RUN.command</code> (first time: right-click → <strong>Open</strong>).</li>
+                  <li>First run installs dependencies, verifies tools, and launches ({analysis.projectType}); repeat runs launch directly.</li>
                 </>
               ) : os === 'linux' ? (
                 <>
-                  <li>Run <code>chmod +x *.sh &amp;&amp; ./1-SETUP.sh</code> and approve required installations.</li>
-                  <li>Run <code>./2-VERIFY.sh</code> to check your setup.</li>
-                  <li>Run <code>./3-START.sh</code> to launch ({analysis.projectType}).</li>
+                  <li>Run <code>chmod +x RUN.sh &amp;&amp; ./RUN.sh</code> in your terminal.</li>
+                  <li>First run installs dependencies, verifies tools, and launches ({analysis.projectType}); repeat runs launch directly.</li>
                 </>
               ) : (
                 <>
-                  <li>Double-click <code>1-SETUP.bat</code> and approve required installations.</li>
-                  <li>Double-click <code>2-VERIFY.bat</code> to check your setup.</li>
-                  <li>Double-click <code>3-START.bat</code> to launch ({analysis.projectType}).</li>
+                  <li>Double-click <code>RUN.bat</code> and approve required installations.</li>
+                  <li>First run installs dependencies, verifies tools, and launches ({analysis.projectType}); repeat runs launch directly.</li>
                 </>
               )}
             </ol>

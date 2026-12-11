@@ -14,7 +14,8 @@
     "https://github.com/*",
     "https://api.github.com/*",
     "https://raw.githubusercontent.com/*",
-    "https://codeload.github.com/*"
+    "https://codeload.github.com/*",
+    "https://api.osv.dev/*"
   ],
   "icons": {
     "16": "icons/icon16.png",

@@ -64,7 +64,7 @@ foreach ($t in $Tools) {
     Write-Host "  [PASS] $($t.Name): $ver (expected: $($t.Required))" -ForegroundColor Green
     $Passed++
   } else {
-    Write-Host "  [FAIL] $($t.Name) not found in PATH. Run 1-SETUP.bat or restart your terminal." -ForegroundColor Red
+    Write-Host "  [FAIL] $($t.Name) not found in PATH. Re-run RUN.bat or restart your terminal." -ForegroundColor Red
     $Failed++
   }
 }
@@ -116,7 +116,8 @@ if ($RepoChecks.Count -gt 0) {
 Write-Host ""
 Write-Host "Verification Summary: $Passed passed | $Failed failed | $Incomplete incomplete" -ForegroundColor Cyan
 if ($Failed -gt 0) {
-  Write-Host "Troubleshooting: If you just installed a tool, close this window and run 2-VERIFY.bat again so Windows reloads your PATH." -ForegroundColor Yellow
+  Write-Host "Troubleshooting: If you just installed a tool, close this window and run RUN.bat again so Windows reloads your PATH." -ForegroundColor Yellow
+  exit 1
 }
 `;
 

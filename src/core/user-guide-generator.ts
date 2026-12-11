@@ -1,4 +1,4 @@
-import type { CompatibilityReport, DeviceInfo, DetectedRequirement, RepositoryAnalysis } from '../types';
+import type { CompatibilityReport, DeviceInfo, DetectedRequirement, RepositoryAnalysis, SecurityAuditReport } from '../types';
 import { formatDeviceLabel } from './device-detection';
 
 function escapeHtml(text: string): string {
@@ -14,7 +14,8 @@ export function generateUserGuideHtml(
   analysis: RepositoryAnalysis,
   device: DeviceInfo,
   compatibility: CompatibilityReport,
-  selectedRequirements: DetectedRequirement[]
+  selectedRequirements: DetectedRequirement[],
+  securityAudit?: SecurityAuditReport
 ): string {
   const reqRows = selectedRequirements.length
     ? selectedRequirements
@@ -79,32 +80,38 @@ export function generateUserGuideHtml(
       <li>Make sure you have <strong>extracted</strong> the entire ZIP folder (do not run files directly from inside the ZIP preview).</li>
       ${
         device.os === 'macos'
-          ? `<li>Double-click <code>1-SETUP.command</code> (or run <code>chmod +x *.command && ./1-SETUP.command</code> in Terminal). Review the listed installation actions and type <code>y</code> to approve.</li>
-      <li>Run <code>2-VERIFY.command</code> to confirm everything is ready.</li>
-      <li>Run <code>3-START.command</code> to launch the project.</li>`
+          ? `<li>Double-click <code>RUN.command</code> (or run <code>chmod +x RUN.command &amp;&amp; ./RUN.command</code> in Terminal). On your first run, if macOS Gatekeeper warns about an unsigned script, right-click <code>RUN.command</code> → <strong>Open</strong> once.</li>
+      <li>On the first run, <code>RUN.command</code> installs missing dependencies, verifies your environment, and launches the project. Subsequent runs skip setup automatically via <code>setup/.setup-complete</code>.</li>`
           : device.os === 'linux'
-            ? `<li>Open a terminal in the extracted folder and run <code>chmod +x *.sh && ./1-SETUP.sh</code>. Review the listed installation actions and type <code>y</code> to approve.</li>
-      <li>Run <code>./2-VERIFY.sh</code> to confirm everything is ready.</li>
-      <li>Run <code>./3-START.sh</code> to launch the project.</li>`
-            : `<li>Double-click <code>1-SETUP.bat</code>. Review the listed installation actions and type <code>Y</code> to approve.</li>
-      <li>If new software was installed, close the window and double-click <code>2-VERIFY.bat</code> to confirm everything is ready.</li>
-      <li>Double-click <code>3-START.bat</code> to launch the project.</li>`
+            ? `<li>Open a terminal in the extracted folder and run <code>chmod +x RUN.sh &amp;&amp; ./RUN.sh</code>.</li>
+      <li>On the first run, <code>RUN.sh</code> installs missing dependencies, verifies your environment, and launches the project. Subsequent runs skip setup automatically via <code>setup/.setup-complete</code>.</li>`
+            : `<li>Double-click <code>RUN.bat</code>. Review the listed installation actions and approve them to continue.</li>
+      <li>On the first run, <code>RUN.bat</code> installs missing dependencies, refreshes your PATH, verifies your environment, and launches the project. Subsequent runs skip setup automatically via <code>setup\\.setup-complete</code>.</li>`
       }
     </ol>
   </div>
 
+  ${
+    securityAudit
+      ? `<div class="card">
+    <h2>4. Trust &amp; Security Audit Summary</h2>
+    <p><strong>Trust Score:</strong> ${securityAudit.trustScore}/100 (${escapeHtml(securityAudit.riskLevel.toUpperCase())} Risk) · <strong>Findings:</strong> ${securityAudit.findings.length} item(s). See <code>SECURITY-AUDIT.md</code> for full details.</p>
+  </div>`
+      : ''
+  }
+
   <div class="card">
-    <h2>4. Accounts, API Keys &amp; Manual Steps</h2>
+    <h2>${securityAudit ? '5' : '4'}. Accounts, API Keys &amp; Manual Steps</h2>
     ${accountsHtml}
     ${manualStepsHtml}
   </div>
 
   <div class="card">
-    <h2>5. Common Errors &amp; Quick Fixes</h2>
+    <h2>${securityAudit ? '6' : '5'}. Common Errors &amp; Quick Fixes</h2>
     <ul>
-      <li><strong>"Command not found" right after setup:</strong> Close the setup window and reopen <code>2-VERIFY.bat</code> or <code>3-START.bat</code> so Windows reloads your updated PATH.</li>
-      <li><strong>Windows SmartScreen warning:</strong> Batch scripts generated locally are unsigned. Right-click the ZIP before extracting → Properties → Unblock if needed.</li>
-      <li><strong>Missing API key or login:</strong> Follow the account section above; RepoReady never asks for or stores your private credentials.</li>
+      <li><strong>Re-running setup:</strong> Delete <code>setup/.setup-complete</code> and run <code>${device.os === 'macos' ? 'RUN.command' : device.os === 'linux' ? 'RUN.sh' : 'RUN.bat'}</code> again to force a full reinstall.</li>
+      <li><strong>Windows SmartScreen / macOS Gatekeeper:</strong> Scripts generated locally are unsigned. On Windows, unblock the ZIP in Properties before extracting; on macOS, right-click <code>RUN.command</code> → <strong>Open</strong> once.</li>
+      <li><strong>Missing API key or login:</strong> Check <code>project/.env</code> and the account section above; RepoReady never asks for or stores your private credentials.</li>
     </ul>
   </div>
 

@@ -351,3 +351,42 @@ body {
   font-size: 11px;
   color: var(--text-muted);
 }
+
+.audit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.audit-cell {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  padding: 6px 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.audit-cell strong {
+  color: var(--text-primary);
+}
+
+.audit-findings {
+  margin-top: 8px;
+  border-top: 1px solid var(--border-default);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.audit-finding-row {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  padding: 7px 9px;
+}

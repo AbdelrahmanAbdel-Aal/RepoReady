@@ -4,9 +4,11 @@ import type {
   DetectedRequirement,
   DeviceInfo,
   RepositoryAnalysis,
+  SecurityAuditReport,
 } from '../types';
 import { getPinnedZipArchiveUrl, normalizeGitHubToken } from './github-client';
 import { sanitizeFolderName, sanitizeZipEntryPath } from './security-validator';
+import { generateSecurityAuditMarkdown } from './security-scanner';
 import { generateSetupScripts } from './script-generators/setup-generator';
 import { generateVerifyScripts } from './script-generators/verify-generator';
 import { generateLaunchScript } from './script-generators/launch-generator';
@@ -31,7 +33,8 @@ export async function buildCompleteSetupPackage(
     if (!res.ok) throw new Error(`Failed to download repository archive (${res.status})`);
     return res.arrayBuffer();
   },
-  githubToken?: string
+  githubToken?: string,
+  securityAudit?: SecurityAuditReport
 ): Promise<GeneratedPackageResult> {
   const safeRepoName = sanitizeFolderName(analysis.repo.repo);
   const rootFolder = `RepoReady-${safeRepoName}`;
@@ -39,7 +42,7 @@ export async function buildCompleteSetupPackage(
   const root = outZip.folder(rootFolder)!;
 
   const isUnix = device.os === 'macos' || device.os === 'linux';
-  const userGuideHtml = generateUserGuideHtml(analysis, device, compatibility, selectedRequirements);
+  const userGuideHtml = generateUserGuideHtml(analysis, device, compatibility, selectedRequirements, securityAudit);
 
   const requirementsManifest = {
     generatedBy: 'RepoReady 1.0.0',
@@ -62,34 +65,35 @@ export async function buildCompleteSetupPackage(
     securityWarnings: analysis.securityWarnings,
   };
 
+  const setupFolder = root.folder('setup')!;
+  setupFolder.file('REQUIREMENTS.json', JSON.stringify(requirementsManifest, null, 2));
+
   if (isUnix) {
     const unix = generateUnixScripts(analysis, device, selectedRequirements);
-    root.file(`1-SETUP${unix.extension}`, unix.setupScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
-    root.file(`2-VERIFY${unix.extension}`, unix.verifyScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
-    root.file(`3-START${unix.extension}`, unix.startScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    root.file(unix.runFilename, unix.runScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    setupFolder.file('install.sh', unix.installHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
+    setupFolder.file('verify.sh', unix.verifyHelperScript.replace(/\r\n/g, '\n'), { unixPermissions: '755' });
   } else {
-    const { setupBat, installPs1, configurePs1 } = generateSetupScripts(analysis, selectedRequirements);
-    const { verifyBat, verifyPs1 } = generateVerifyScripts(analysis, selectedRequirements);
-    const startBat = generateLaunchScript(analysis, selectedRequirements);
+    const { setupBat: _unused, installPs1, configurePs1 } = generateSetupScripts(analysis, selectedRequirements);
+    const { verifyBat: _unusedVerify, verifyPs1 } = generateVerifyScripts(analysis, selectedRequirements);
+    const runBat = generateLaunchScript(analysis, selectedRequirements);
 
-    root.file('1-SETUP.bat', setupBat);
-    root.file('2-VERIFY.bat', verifyBat);
-    root.file('3-START.bat', startBat);
+    root.file('RUN.bat', runBat.replace(/\r?\n/g, '\r\n'));
 
     const encodePs1 = (content: string) => {
       const crlf = content.replace(/\r?\n/g, '\r\n');
       return crlf.startsWith('\uFEFF') ? crlf : `\uFEFF${crlf}`;
     };
 
-    const setupFolder = root.folder('setup')!;
     setupFolder.file('install.ps1', encodePs1(installPs1));
     setupFolder.file('configure.ps1', encodePs1(configurePs1));
     setupFolder.file('verify.ps1', encodePs1(verifyPs1));
   }
 
-  const setupEntry = device.os === 'macos' ? '1-SETUP.command' : device.os === 'linux' ? '1-SETUP.sh' : '1-SETUP.bat';
-  const verifyEntry = device.os === 'macos' ? '2-VERIFY.command' : device.os === 'linux' ? '2-VERIFY.sh' : '2-VERIFY.bat';
-  const startEntry = device.os === 'macos' ? '3-START.command' : device.os === 'linux' ? '3-START.sh' : '3-START.bat';
+  const runEntry = device.os === 'macos' ? 'RUN.command' : device.os === 'linux' ? 'RUN.sh' : 'RUN.bat';
+  const auditSection = securityAudit
+    ? `\n## Trust & Security Audit\n- **Trust Score:** ${securityAudit.trustScore}/100 (${securityAudit.riskLevel.toUpperCase()} Risk)\n- **Findings:** ${securityAudit.findings.length} item(s) — see \`SECURITY-AUDIT.md\` for full details.\n`
+    : '';
 
   const packageReadme = `# RepoReady Setup Package: ${analysis.repo.fullName}
 
@@ -97,19 +101,20 @@ Pinned Commit: \`${analysis.repo.commitSha}\`
 
 ## Quick Start
 1. Extract this entire ZIP archive to a folder.
-2. Run \`${setupEntry}\` to install missing dependencies and configure the project.
-3. Run \`${verifyEntry}\` to verify your environment.
-4. Run \`${startEntry}\` to launch the project.
+2. ${device.os === 'linux' ? `Run \`chmod +x ${runEntry} && ./${runEntry}\`` : `Double-click \`${runEntry}\``} to automatically install missing dependencies, verify your environment, and launch the project.
+3. Subsequent runs of \`${runEntry}\` detect \`setup/.setup-complete\`, skip redundant setup, and go straight to quick verification and launch (delete \`setup/.setup-complete\` if you ever want to re-run setup).
 
 For detailed instructions, open \`USER-GUIDE.html\` in your browser.
-
+${auditSection}
 ## macOS Note
-If macOS Gatekeeper blocks your first double-click on an unsigned \`.command\` file, right-click \`1-SETUP.command\` and choose **Open** once. Once opened, quarantine flags on sibling scripts in this folder are cleared automatically.
+If macOS Gatekeeper blocks your first double-click on an unsigned \`.command\` file, right-click \`RUN.command\` and choose **Open** once. Once opened, quarantine flags on sibling scripts in this folder are cleared automatically.
 `;
 
   root.file('README.md', packageReadme);
   root.file('USER-GUIDE.html', userGuideHtml);
-  root.file('REQUIREMENTS.json', JSON.stringify(requirementsManifest, null, 2));
+  if (securityAudit) {
+    root.file('SECURITY-AUDIT.md', generateSecurityAuditMarkdown(analysis, securityAudit));
+  }
 
   const projectFolder = root.folder('project')!;
   let includedRepoFiles = 0;

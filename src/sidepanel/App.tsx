@@ -8,9 +8,11 @@ import type {
   ExtensionSettings,
   OperatingSystem,
   RepositoryAnalysis,
+  SecurityAuditReport,
 } from '../types';
 import { detectDevice } from '../core/device-detection';
-import { parseGitHubRepoUrl } from '../core/security-validator';
+import { parseGitHubRepoUrl, sanitizeFolderName } from '../core/security-validator';
+import { analyzeRepositorySecurity, generateSecurityAuditMarkdown } from '../core/security-scanner';
 import { fetchRepoSnapshot, getPinnedZipArchiveUrl, normalizeGitHubToken } from '../core/github-client';
 import { analyzeRepositorySnapshot } from '../core/repository-analyzer';
 import { evaluateCompatibility } from '../core/compatibility-engine';
@@ -21,6 +23,7 @@ import { DeviceCard } from './components/DeviceCard';
 import { SoftwareList } from './components/SoftwareList';
 import { ActionButtons } from './components/ActionButtons';
 import { DetailsAccordion } from './components/DetailsAccordion';
+import { SecurityAuditCard } from './components/SecurityAuditCard';
 import { TokenGuideModal } from './components/TokenGuideModal';
 
 export const App: React.FC = () => {
@@ -40,6 +43,9 @@ export const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<RepositoryAnalysis | null>(null);
+  const [securityAudit, setSecurityAudit] = useState<SecurityAuditReport | null>(null);
+  const [scanningSecurity, setScanningSecurity] = useState(false);
+  const [securityAckChecked, setSecurityAckChecked] = useState(false);
   const [requirements, setRequirements] = useState<DetectedRequirement[]>([]);
   const [downloads, setDownloads] = useState<Record<string, DownloadProgressItem>>({});
   const [isBuildingPackage, setIsBuildingPackage] = useState(false);
@@ -67,14 +73,24 @@ export const App: React.FC = () => {
       setLoading(true);
       setError(null);
       setStatusMessage(null);
+      setSecurityAudit(null);
+      setSecurityAckChecked(false);
       const cleanToken = normalizeGitHubToken(token);
       try {
         const snapshot = await fetchRepoSnapshot(coords, cleanToken, bypassCache);
         const result = analyzeRepositorySnapshot(snapshot);
         setAnalysis(result);
         setRequirements(result.requirements);
+        setScanningSecurity(true);
+        try {
+          const audit = await analyzeRepositorySecurity({ snapshot, analysis: result });
+          setSecurityAudit(audit);
+        } finally {
+          setScanningSecurity(false);
+        }
       } catch (err) {
         setAnalysis(null);
+        setSecurityAudit(null);
         setRequirements([]);
         setError(err instanceof Error ? err.message : 'Failed to analyze repository.');
       } finally {
@@ -205,7 +221,8 @@ export const App: React.FC = () => {
         compatibility,
         selectedRequirements,
         undefined,
-        settings.githubToken
+        settings.githubToken,
+        securityAudit ?? undefined
       );
       const blobUrl = URL.createObjectURL(pkg.blob);
       const res = await triggerBrowserDownload(blobUrl, pkg.filename);
@@ -215,10 +232,10 @@ export const App: React.FC = () => {
       } else {
         const setupEntry =
           device.os === 'macos'
-            ? '1-SETUP.command'
+            ? 'RUN.command'
             : device.os === 'linux'
-              ? '1-SETUP.sh'
-              : '1-SETUP.bat';
+              ? 'RUN.sh'
+              : 'RUN.bat';
         setStatusMessage(
           pkg.repoDownloadWarning
             ? `Setup ZIP downloaded with warning: ${pkg.repoDownloadWarning}`
@@ -243,6 +260,24 @@ export const App: React.FC = () => {
     if (res.error) setError(res.error);
     else setStatusMessage('Started pinned repository ZIP download.');
   };
+
+  const handleExportSecurityReport = async () => {
+    if (!analysis || !securityAudit) return;
+    const md = generateSecurityAuditMarkdown(analysis, securityAudit);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    const filename = `RepoReady-Security-Audit-${sanitizeFolderName(analysis.repo.repo)}.md`;
+    const res = await triggerBrowserDownload(blobUrl, filename);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+    if (res.error) setError(res.error);
+    else setStatusMessage(`Exported security audit report: ${filename}`);
+  };
+
+  const requiresSecurityAck = Boolean(
+    securityAudit &&
+      (securityAudit.riskLevel === 'high' ||
+        securityAudit.findings.some((f) => f.severity === 'critical'))
+  );
 
   return (
     <div className="panel-shell">
@@ -343,6 +378,15 @@ export const App: React.FC = () => {
       {error && <div className="error-banner">{error}</div>}
       {statusMessage && <div className="status-banner">{statusMessage}</div>}
 
+      {(scanningSecurity || (analysis && securityAudit)) && (
+        <SecurityAuditCard
+          audit={securityAudit}
+          scanning={scanningSecurity}
+          os={device.os}
+          onExportReport={handleExportSecurityReport}
+        />
+      )}
+
       {analysis && compatibility && (
         <>
           <SoftwareList
@@ -357,6 +401,9 @@ export const App: React.FC = () => {
           <ActionButtons
             hasSelectedSoftware={selectedRequirements.length > 0}
             isBuildingPackage={isBuildingPackage}
+            requiresSecurityAck={requiresSecurityAck}
+            securityAckChecked={securityAckChecked}
+            onToggleSecurityAck={setSecurityAckChecked}
             onDownloadAllSoftware={handleDownloadAllSoftware}
             onDownloadCompleteSetup={handleDownloadCompleteSetup}
             onDownloadRepoOnly={handleDownloadRepoOnly}

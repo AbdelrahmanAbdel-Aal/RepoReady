@@ -4,9 +4,10 @@ import { getPlatformTarget } from '../software-registry';
 import { formatLaunchCommand } from './launch-generator';
 
 export interface UnixScriptsBundle {
-  setupScript: string;
-  verifyScript: string;
-  startScript: string;
+  runFilename: 'RUN.command' | 'RUN.sh';
+  runScript: string;
+  installHelperScript: string;
+  verifyHelperScript: string;
   extension: '.command' | '.sh';
 }
 
@@ -29,8 +30,7 @@ export function generateUnixScripts(
 ): UnixScriptsBundle {
   const isMac = device.os === 'macos';
   const ext: '.command' | '.sh' = isMac ? '.command' : '.sh';
-  const verifyName = `2-VERIFY${ext}`;
-  const setupName = `1-SETUP${ext}`;
+  const runFilename: 'RUN.command' | 'RUN.sh' = isMac ? 'RUN.command' : 'RUN.sh';
   const safeRepo = escapePosixSingleQuote(analysis.repo.fullName);
   const shortSha = escapePosixSingleQuote(analysis.repo.commitSha.slice(0, 10));
 
@@ -61,7 +61,7 @@ export function generateUnixScripts(
     (c) => c.safe && validateCommandSafety(c.command).safe
   );
 
-  // --- 1-SETUP ---
+  // --- setup/install.sh ---
   const macToolBlocks = tools
     .map((t) => {
       const installAction = t.brewFormula
@@ -115,7 +115,7 @@ fi`;
   const projectInstallBlock =
     safeInstallCmds.length > 0
       ? `echo ""
-echo "[3/4] Project dependency commands:"
+echo "Project dependency commands:"
 ${safeInstallCmds.map((c) => `echo "  - ${escapePosixSingleQuote(c.label)}: ${escapePosixSingleQuote(c.command)}"`).join('\n')}
 read -r -p "Run project dependency commands inside ./project? (Y/n): " run_proj
 if [[ ! "\${run_proj:-Y}" =~ ^[Nn] ]]; then
@@ -126,7 +126,7 @@ else
   echo "Skipped project dependency installation."
 fi`
       : `echo ""
-echo "[3/4] No project-level package installation commands were required."`;
+echo "No project-level package installation commands were required."`;
 
   const mcpHintsBlock =
     analysis.mcpConfigs.length > 0
@@ -140,21 +140,11 @@ ${analysis.mcpConfigs
   .join('\n')}`
       : '';
 
-  const macQuarantineCmd = isMac
-    ? `xattr -dr com.apple.quarantine "$(dirname "$0")" 2>/dev/null || true\n`
-    : '';
-
-  const setupHeader = `#!/usr/bin/env bash
+  const installHeader = `#!/usr/bin/env bash
 set -euo pipefail
-${macQuarantineCmd}
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_DIR="$SCRIPT_DIR/project"
 
-echo "============================================================"
-echo "  RepoReady Guided Setup: ${safeRepo}"
-echo "  Pinned Commit: ${shortSha}"
-echo "============================================================"
-echo ""
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT_DIR="$SCRIPT_DIR/project"
 
 check_tool() {
   local id="$1"
@@ -177,9 +167,9 @@ ${tools.map((t) => `  echo "  - ${t.name}: ${t.downloadPage}"`).join('\n')}
   exit 1
 fi
 
-echo "[1/4] Checking & proposing Homebrew / npm installations..."
-read -r -p "Approve installing missing software via Homebrew/npm? [y/N]: " approve_install
-if [[ "\${approve_install:-N}" =~ ^[Yy]$ ]]; then
+echo "Checking & proposing Homebrew / npm installations..."
+read -r -p "Approve installing missing software via Homebrew/npm? (Y/n): " approve_install
+if [[ ! "\${approve_install:-Y}" =~ ^[Nn] ]]; then
 ${macToolBlocks || '  echo "  No system tools to install."'}
 else
   echo "Skipped system software installation at user request."
@@ -195,13 +185,13 @@ elif command -v pacman >/dev/null 2>&1; then
   PKG_MGR="pacman"
 fi
 
-echo "[1/4] Detected Linux package manager: $PKG_MGR"
+echo "Detected Linux package manager: $PKG_MGR"
 if [[ "$PKG_MGR" == "none" ]]; then
   echo "No supported package manager (apt-get, dnf, pacman) found. Official download pages:"
 ${tools.map((t) => `  echo "  - ${t.name}: ${t.downloadPage}"`).join('\n')}
 else
-  read -r -p "Approve installing missing software via $PKG_MGR / npm? [y/N]: " approve_install
-  if [[ "\${approve_install:-N}" =~ ^[Yy]$ ]]; then
+  read -r -p "Approve installing missing software via $PKG_MGR / npm? (Y/n): " approve_install
+  if [[ ! "\${approve_install:-Y}" =~ ^[Nn] ]]; then
     if [[ "$PKG_MGR" == "apt" ]]; then
       sudo apt-get update
     fi
@@ -217,30 +207,26 @@ export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 ${projectInstallBlock}
 
 echo ""
-echo "[4/4] Project configuration..."
+echo "Project configuration..."
 if [[ ! -f "$PROJECT_DIR/.env" ]]; then
   for tpl in ".env.example" ".env.template" ".env.sample"; do
     if [[ -f "$PROJECT_DIR/$tpl" ]]; then
       cp "$PROJECT_DIR/$tpl" "$PROJECT_DIR/.env"
-      echo "[INFO] Created .env from $tpl — review and add any required API keys before launching."
+      echo "[INFO] Created .env from $tpl -- review and add any required API keys before launching."
       break
     fi
   done
 fi
 ${mcpHintsBlock}
-echo ""
-echo "Setup finished! Next, run ./${verifyName} to verify your environment."
 `;
 
-  const setupScript = toLf(
-    `${setupHeader}\n${isMac ? macSetupBody : linuxSetupBody}${envAndFooter}`
+  const installHelperScript = toLf(
+    `${installHeader}\n${isMac ? macSetupBody : linuxSetupBody}${envAndFooter}`
   );
 
-  // --- 2-VERIFY ---
+  // --- setup/verify.sh ---
   const verifyToolBlocks = tools
-    .map((t) => {
-      return `verify_tool '${t.id}' '${t.name}' '${t.checkCmd}' '${t.requiredVersion}'`;
-    })
+    .map((t) => `verify_tool '${t.id}' '${t.name}' '${t.checkCmd}' '${t.requiredVersion}'`)
     .join('\n');
 
   const verifyRepoChecksBlock =
@@ -267,18 +253,13 @@ ${safeVerifyCmds
 fi`
       : '';
 
-  const verifyScript = toLf(`#!/usr/bin/env bash
+  const verifyHelperScript = toLf(`#!/usr/bin/env bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT_DIR="$SCRIPT_DIR/project"
 PASSED=0
 FAILED=0
-
-echo "============================================================"
-echo "  RepoReady Verification: ${safeRepo}"
-echo "============================================================"
-echo ""
 
 verify_tool() {
   local id="$1"
@@ -297,7 +278,7 @@ verify_tool() {
     echo "  [PASS] $name: $ver (expected: $required)"
     PASSED=$((PASSED + 1))
   else
-    echo "  [FAIL] $name not found in PATH. Run ./${setupName} or restart your terminal."
+    echo "  [FAIL] $name not found in PATH. Re-run ./${runFilename} or restart your terminal."
     FAILED=$((FAILED + 1))
   fi
 }
@@ -312,7 +293,7 @@ if [[ "$FAILED" -gt 0 ]]; then
 fi
 `);
 
-  // --- 3-START ---
+  // --- Unified RUN.command / RUN.sh ---
   let startBody = '';
   const openGuideCmd = isMac
     ? `open "$SCRIPT_DIR/USER-GUIDE.html"`
@@ -331,7 +312,7 @@ ${openGuideCmd}
 echo "Tip: Ensure you have signed in or configured your API key before starting."
 echo ""
 if ! command -v ${agentCmd} >/dev/null 2>&1; then
-  echo "[ERROR] '${agentCmd}' was not found. Run ./${setupName} first, then reopen this launcher."
+  echo "[ERROR] '${agentCmd}' was not found. Delete setup/.setup-complete and re-run ./${runFilename}."
   read -r -p "Press Enter to close..."
   exit 1
 fi
@@ -357,7 +338,7 @@ echo "Command: ${escapePosixSingleQuote(launchCmd)}"
 echo "Source: ${escapePosixSingleQuote(primaryLaunch.sourceFile)}"
 echo ""
 if [[ -f "package.json" && ! -d "node_modules" ]]; then
-  echo "[ERROR] Dependencies are not installed yet. Run ./${setupName} first, then reopen this launcher."
+  echo "[ERROR] Dependencies are not installed yet. Delete setup/.setup-complete and re-run ./${runFilename}."
   read -r -p "Press Enter to close..."
   exit 1
 fi
@@ -384,27 +365,60 @@ ${openGuideCmd}
     }
   }
 
-  const startScript = toLf(`#!/usr/bin/env bash
+  const macQuarantineCmd = isMac
+    ? `xattr -dr com.apple.quarantine "$(dirname "$0")" 2>/dev/null || true\n`
+    : '';
+
+  const runScript = toLf(`#!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")"
 ${macQuarantineCmd}
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(pwd)"
 PROJECT_DIR="$SCRIPT_DIR/project"
-cd "$PROJECT_DIR"
 
 echo "============================================================"
-echo "  RepoReady Launcher: ${safeRepo}"
+echo "  RepoReady: ${safeRepo}"
+echo "  Pinned Commit: ${shortSha}"
 echo "============================================================"
 echo ""
 
+if [[ -f "$SCRIPT_DIR/setup/.setup-complete" ]]; then
+  echo "[INFO] Setup already completed (delete setup/.setup-complete to re-run setup)."
+else
+  echo "[Step 1/3] Running first-time setup and dependency installation..."
+  if ! "$SCRIPT_DIR/setup/install.sh"; then
+    echo "[ERROR] Setup failed. Review the output above and re-run ./${runFilename}."
+    read -r -p "Press Enter to close..."
+    exit 1
+  fi
+  if [[ -f "$HOME/.zshrc" ]]; then source "$HOME/.zshrc" >/dev/null 2>&1 || true; fi
+  if [[ -f "$HOME/.bashrc" ]]; then source "$HOME/.bashrc" >/dev/null 2>&1 || true; fi
+  export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+fi
+
+echo ""
+echo "[Step 2/3] Verifying environment..."
+if ! "$SCRIPT_DIR/setup/verify.sh"; then
+  echo "[ERROR] Verification failed. Resolve any missing tools above and re-run ./${runFilename}."
+  read -r -p "Press Enter to close..."
+  exit 1
+fi
+mkdir -p "$SCRIPT_DIR/setup"
+touch "$SCRIPT_DIR/setup/.setup-complete"
+
+echo ""
+echo "[Step 3/3] Launching..."
+cd "$PROJECT_DIR"
 ${startBody}
 echo ""
 read -r -p "Press Enter to close..."
 `);
 
   return {
-    setupScript,
-    verifyScript,
-    startScript,
+    runFilename,
+    runScript,
+    installHelperScript,
+    verifyHelperScript,
     extension: ext,
   };
 }

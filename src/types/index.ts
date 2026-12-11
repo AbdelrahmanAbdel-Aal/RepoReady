@@ -168,6 +168,50 @@ export interface SecurityFinding {
   sourceFile?: string;
 }
 
+export type AuditSeverity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+export type AuditRiskLevel = 'low' | 'moderate' | 'high';
+export type AuditPlatformScope = 'all' | 'windows' | 'macos' | 'linux';
+export type AuditCategory = 'cve' | 'install-hooks' | 'script-safety' | 'hygiene' | 'provenance' | 'official-sources';
+
+export interface SecurityAuditFinding {
+  id: string;
+  severity: AuditSeverity;
+  category: AuditCategory;
+  title: string;
+  description: string;
+  filePath?: string;
+  platform: AuditPlatformScope;
+}
+
+export interface OfficialSourceVerification {
+  softwareId: string;
+  name: string;
+  windowsWinget?: string;
+  macosBrew?: string;
+  linuxPackages?: string;
+  npmGlobalPackage?: string;
+  officialPage: string;
+  verified: boolean;
+}
+
+export interface SecurityAuditReport {
+  trustScore: number;
+  riskLevel: AuditRiskLevel;
+  categoryScores: {
+    cve: number;
+    scriptSafety: number;
+    hygiene: number;
+    provenance: number;
+  };
+  osvStatus: 'checked' | 'unavailable';
+  osvQueriedCount: number;
+  osvVulnerabilityCount: number;
+  findings: SecurityAuditFinding[];
+  officialSources: OfficialSourceVerification[];
+  hasLockfile: boolean;
+  auditedAt: string;
+}
+
 export type DownloadStatus = 'idle' | 'downloading' | 'complete' | 'failed' | 'manual-page';
 
 export interface DownloadProgressItem {

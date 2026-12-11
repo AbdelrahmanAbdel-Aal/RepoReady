@@ -55,8 +55,16 @@ describe('package-generators', () => {
     expect(pkg.skippedUnsafeFiles).toBe(1);
 
     const outZip = await JSZip.loadAsync(await pkg.blob.arrayBuffer());
-    const setupBat = await outZip.file('RepoReady-lit-review-starter/1-SETUP.bat')!.async('string');
-    const verifyBat = await outZip.file('RepoReady-lit-review-starter/2-VERIFY.bat')!.async('string');
+    const runBatFile = outZip.file('RepoReady-lit-review-starter/RUN.bat');
+    expect(runBatFile).not.toBeNull();
+    expect(outZip.file('RepoReady-lit-review-starter/1-SETUP.bat')).toBeNull();
+    expect(outZip.file('RepoReady-lit-review-starter/2-VERIFY.bat')).toBeNull();
+    expect(outZip.file('RepoReady-lit-review-starter/3-START.bat')).toBeNull();
+    expect(outZip.file('RepoReady-lit-review-starter/REQUIREMENTS.json')).toBeNull();
+    expect(outZip.file('RepoReady-lit-review-starter/setup/REQUIREMENTS.json')).not.toBeNull();
+
+    const runBat = await runBatFile!.async('string');
+    const userGuideHtml = await outZip.file('RepoReady-lit-review-starter/USER-GUIDE.html')!.async('string');
     const installPs1 = await outZip.file('RepoReady-lit-review-starter/setup/install.ps1')!.async('string');
     const configurePs1 = await outZip.file('RepoReady-lit-review-starter/setup/configure.ps1')!.async('string');
     const verifyPs1 = await outZip.file('RepoReady-lit-review-starter/setup/verify.ps1')!.async('string');
@@ -93,9 +101,12 @@ describe('package-generators', () => {
       }
     }
 
-    expect(setupBat).toContain('%~dp0setup\\install.ps1');
-    expect(verifyBat).toContain('%~dp0setup\\verify.ps1');
-    expect(verifyBat).not.toMatch(/[\x0b\v]/);
+    expect(runBat).toContain('%~dp0setup\\install.ps1');
+    expect(runBat).toContain('%~dp0setup\\verify.ps1');
+    expect(runBat).toContain('setup\\.setup-complete');
+    expect(runBat).toContain("GetEnvironmentVariable('Path','Machine')");
+    expect(runBat).not.toMatch(/[\x0b\v]/);
+    expect(userGuideHtml).toContain('RUN.bat');
     expect(installPs1).toContain(
       '$env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")'
     );
@@ -226,39 +237,50 @@ describe('package-generators', () => {
     );
     expect(macPkg.filename).toBe('RepoReady-lit-review-starter-macos.zip');
     const macZip = await JSZip.loadAsync(await macPkg.blob.arrayBuffer());
-    const macSetupFile = macZip.file('RepoReady-lit-review-starter/1-SETUP.command');
-    const macVerifyFile = macZip.file('RepoReady-lit-review-starter/2-VERIFY.command');
-    const macStartFile = macZip.file('RepoReady-lit-review-starter/3-START.command');
+    const macRunFile = macZip.file('RepoReady-lit-review-starter/RUN.command');
+    const macInstallFile = macZip.file('RepoReady-lit-review-starter/setup/install.sh');
+    const macVerifyFile = macZip.file('RepoReady-lit-review-starter/setup/verify.sh');
 
-    expect(macSetupFile).not.toBeNull();
+    expect(macRunFile).not.toBeNull();
+    expect(macInstallFile).not.toBeNull();
     expect(macVerifyFile).not.toBeNull();
-    expect(macStartFile).not.toBeNull();
+    expect(macZip.file('RepoReady-lit-review-starter/1-SETUP.command')).toBeNull();
     expect(macZip.file('RepoReady-lit-review-starter/1-SETUP.bat')).toBeNull();
-    expect(Number(macSetupFile!.unixPermissions) & 0o777).toBe(0o755);
+    expect(macZip.file('RepoReady-lit-review-starter/RUN.bat')).toBeNull();
+    expect(macZip.file('RepoReady-lit-review-starter/REQUIREMENTS.json')).toBeNull();
+    expect(macZip.file('RepoReady-lit-review-starter/setup/REQUIREMENTS.json')).not.toBeNull();
+    expect(Number(macRunFile!.unixPermissions) & 0o777).toBe(0o755);
 
-    const macSetup = await macSetupFile!.async('string');
+    const macRun = await macRunFile!.async('string');
+    const macInstall = await macInstallFile!.async('string');
     const macVerify = await macVerifyFile!.async('string');
-    const macStart = await macStartFile!.async('string');
     const macReadme = await macZip.file('RepoReady-lit-review-starter/README.md')!.async('string');
-    expect(macSetup).toContain('#!/usr/bin/env bash');
-    expect(macSetup).toContain('xattr -dr com.apple.quarantine "$(dirname "$0")"');
-    expect(macSetup).toContain('for tpl in ".env.example" ".env.template" ".env.sample"');
-    expect(macSetup).toContain('[INFO] Created .env from $tpl');
-    expect(macStart).toContain('xattr -dr com.apple.quarantine "$(dirname "$0")"');
-    expect(macReadme).toContain('macOS Gatekeeper');
-    expect(macSetup).toContain('set -euo pipefail');
-    expect(macSetup).toContain('brew install uv');
-    expect(macSetup).toContain('brew install --cask docker');
-    expect(macSetup).toContain('export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"');
-    expect(macSetup).toContain('Run project dependency commands inside ./project? (Y/n):');
-    expect(macSetup).toContain('if [[ ! "${run_proj:-Y}" =~ ^[Nn] ]]');
-    expect(macSetup).not.toContain('\r\n');
+    const macGuide = await macZip.file('RepoReady-lit-review-starter/USER-GUIDE.html')!.async('string');
+
+    expect(macRun).toContain('#!/usr/bin/env bash');
+    expect(macRun).toContain('cd "$(dirname "$0")"');
+    expect(macRun).toContain('xattr -dr com.apple.quarantine "$(dirname "$0")"');
+    expect(macRun).toContain('setup/.setup-complete');
+    expect(macRun).toContain('source "$HOME/.zshrc"');
+    expect(macRun).toContain('export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"');
+    expect(macRun).toContain('set +e');
+    expect(macRun).toContain('codex');
+    expect(macRun).toContain('Press Enter to close...');
+    expect(macRun).not.toContain('\r\n');
+
+    expect(macInstall).toContain('for tpl in ".env.example" ".env.template" ".env.sample"');
+    expect(macInstall).toContain('[INFO] Created .env from $tpl');
+    expect(macInstall).toContain('brew install uv');
+    expect(macInstall).toContain('brew install --cask docker');
+    expect(macInstall).toContain('Run project dependency commands inside ./project? (Y/n):');
+    expect(macInstall).toContain('if [[ ! "${run_proj:-Y}" =~ ^[Nn] ]]');
+    expect(macInstall).not.toContain('\r\n');
     expect(macVerify).toContain('Verification Summary:');
     expect(macVerify).not.toContain('\r\n');
-    expect(macStart).toContain('set +e');
-    expect(macStart).toContain('codex');
-    expect(macStart).toContain('Press Enter to close...');
-    expect(macStart).not.toContain('\r\n');
+
+    expect(macReadme).toContain('RUN.command');
+    expect(macReadme).toContain('macOS Gatekeeper');
+    expect(macGuide).toContain('RUN.command');
 
     // 2. Linux routing
     const linuxDevice = {
@@ -278,23 +300,30 @@ describe('package-generators', () => {
     );
     expect(linuxPkg.filename).toBe('RepoReady-lit-review-starter-linux.zip');
     const linuxZip = await JSZip.loadAsync(await linuxPkg.blob.arrayBuffer());
-    const linuxSetupFile = linuxZip.file('RepoReady-lit-review-starter/1-SETUP.sh');
-    const linuxVerifyFile = linuxZip.file('RepoReady-lit-review-starter/2-VERIFY.sh');
-    const linuxStartFile = linuxZip.file('RepoReady-lit-review-starter/3-START.sh');
+    const linuxRunFile = linuxZip.file('RepoReady-lit-review-starter/RUN.sh');
+    const linuxInstallFile = linuxZip.file('RepoReady-lit-review-starter/setup/install.sh');
+    const linuxVerifyFile = linuxZip.file('RepoReady-lit-review-starter/setup/verify.sh');
 
-    expect(linuxSetupFile).not.toBeNull();
+    expect(linuxRunFile).not.toBeNull();
+    expect(linuxInstallFile).not.toBeNull();
     expect(linuxVerifyFile).not.toBeNull();
-    expect(linuxStartFile).not.toBeNull();
-    expect(linuxZip.file('RepoReady-lit-review-starter/1-SETUP.bat')).toBeNull();
-    expect(Number(linuxSetupFile!.unixPermissions) & 0o777).toBe(0o755);
+    expect(linuxZip.file('RepoReady-lit-review-starter/1-SETUP.sh')).toBeNull();
+    expect(linuxZip.file('RepoReady-lit-review-starter/RUN.bat')).toBeNull();
+    expect(linuxZip.file('RepoReady-lit-review-starter/setup/REQUIREMENTS.json')).not.toBeNull();
+    expect(Number(linuxRunFile!.unixPermissions) & 0o777).toBe(0o755);
 
-    const linuxSetup = await linuxSetupFile!.async('string');
-    expect(linuxSetup).toContain('#!/usr/bin/env bash');
-    expect(linuxSetup).toContain('command -v apt-get');
-    expect(linuxSetup).toContain('command -v dnf');
-    expect(linuxSetup).toContain('command -v pacman');
-    expect(linuxSetup).toContain('sudo apt-get install -y');
-    expect(linuxSetup).not.toContain('\r\n');
+    const linuxRun = await linuxRunFile!.async('string');
+    const linuxInstall = await linuxInstallFile!.async('string');
+    expect(linuxRun).toContain('#!/usr/bin/env bash');
+    expect(linuxRun).toContain('cd "$(dirname "$0")"');
+    expect(linuxRun).toContain('setup/.setup-complete');
+    expect(linuxRun).not.toContain('\r\n');
+    expect(linuxInstall).toContain('#!/usr/bin/env bash');
+    expect(linuxInstall).toContain('command -v apt-get');
+    expect(linuxInstall).toContain('command -v dnf');
+    expect(linuxInstall).toContain('command -v pacman');
+    expect(linuxInstall).toContain('sudo apt-get install -y');
+    expect(linuxInstall).not.toContain('\r\n');
   });
 
   it('prefixes primaryLaunch with call and guards missing node_modules in Windows 3-START.bat', () => {
@@ -465,7 +494,7 @@ describe('package-generators', () => {
 
     const pkg = await buildCompleteSetupPackage(analysis, linuxDevice, compat, selected, async () => mockBuf);
     const zip = await JSZip.loadAsync(await pkg.blob.arrayBuffer());
-    const startSh = await zip.file('RepoReady-web-app/3-START.sh')!.async('string');
+    const startSh = await zip.file('RepoReady-web-app/RUN.sh')!.async('string');
     const repoRunShFile = zip.file('RepoReady-web-app/project/scripts/run.sh')!;
     const repoRunSh = await repoRunShFile.async('string');
 
@@ -526,7 +555,7 @@ describe('package-generators', () => {
     const mockBuf = await mockZip.generateAsync({ type: 'arraybuffer' });
     const pkg = await buildCompleteSetupPackage(dockerAnalysis, linuxDevice, compat, selected, async () => mockBuf);
     const zip = await JSZip.loadAsync(await pkg.blob.arrayBuffer());
-    const startSh = await zip.file('RepoReady-docker-stack/3-START.sh')!.async('string');
+    const startSh = await zip.file('RepoReady-docker-stack/RUN.sh')!.async('string');
 
     expect(startSh).toContain('if ! docker info >/dev/null 2>&1; then');
     expect(startSh).toContain('Press Enter once Docker is running...');

@@ -37,20 +37,26 @@ const TARGET_FILES = new Set([
   'yarn.lock',
   'requirements.txt',
   'pyproject.toml',
+  'setup.py',
   'uv.lock',
+  'poetry.lock',
   'pipfile',
   'environment.yml',
   'dockerfile',
   'docker-compose.yml',
   'docker-compose.yaml',
   'compose.yml',
+  'makefile',
   'cargo.toml',
+  'cargo.lock',
   'go.mod',
+  'go.sum',
   'pom.xml',
   'build.gradle',
   'build.gradle.kts',
   'cmakelists.txt',
   '.env.example',
+  '.env.template',
   '.env.sample',
   '.nvmrc',
   '.node-version',
@@ -210,7 +216,7 @@ export function selectFilesToInspect(tree: GitHubTreeEntry[]): string[] {
     const isCsproj = depth <= 2 && lower.endsWith('.csproj');
     const isInstallScript =
       depth <= 2 &&
-      (baseName === 'install.sh' || baseName === 'setup.sh' || baseName === 'install.ps1' || baseName === 'setup.ps1' || baseName === 'test.sh');
+      (lower.endsWith('.sh') || lower.endsWith('.command') || lower.endsWith('.ps1') || lower.endsWith('.bat'));
 
     if (isSubfolderManifest || isDocsGuide || isWorkflow || isCsproj || isInstallScript) {
       nestedSelected.push(entry.path);

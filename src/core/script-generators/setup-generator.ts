@@ -196,7 +196,7 @@ if ($ProjectSteps.Count -eq 0) {
 }
 
 Log-Line ""
-Log-Line "[4/4] Running configuration and verification..." 'Yellow'
+Log-Line "[4/4] Running configuration..." 'Yellow'
 $EnvFile = Join-Path $ProjectDir '.env'
 if (-not (Test-Path $EnvFile)) {
   foreach ($tpl in @('.env.example', '.env.template', '.env.sample')) {
@@ -209,7 +209,6 @@ if (-not (Test-Path $EnvFile)) {
   }
 }
 & (Join-Path $PSScriptRoot 'configure.ps1')
-& (Join-Path $PSScriptRoot 'verify.ps1')
 
 $ReportLines | Out-File -FilePath $ReportPath -Encoding UTF8
 Log-Line "Saved installation report to: $ReportPath" 'Cyan'
