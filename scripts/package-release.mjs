@@ -34,7 +34,7 @@ function addDirectoryToZip(currentDir) {
 
 addDirectoryToZip(distDir);
 
-const outFile = join(releaseDir, `repoready-v${version}.zip`);
+const outFile = join(releaseDir, `RepoReady-v${version}.zip`);
 const stream = zip.generateNodeStream({
   type: 'nodebuffer',
   streamFiles: true,
@@ -49,4 +49,4 @@ await new Promise((resolvePromise, rejectPromise) => {
     .on('error', rejectPromise);
 });
 
-console.log(`Created Chrome Web Store release archive: release/repoready-v${version}.zip`);
+console.log(`Created release archive: release/RepoReady-v${version}.zip`);

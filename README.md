@@ -19,6 +19,39 @@ Setting up unfamiliar GitHub repositories often means hunting through scattered 
 
 ---
 
+## Quick Start / Installation
+
+### Option A: 1-Minute Install for Users (Recommended)
+
+No Node.js, coding tools, or build steps required:
+
+1. Download **`RepoReady-v1.0.0.zip`** from the [Latest GitHub Release](https://github.com/AbdelrahmanAbdel-Aal/RepoReady/releases/latest).
+2. Extract (unzip) `RepoReady-v1.0.0.zip` into a permanent folder on your computer.
+3. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
+4. Enable **Developer mode** using the toggle in the top-right corner.
+5. Click **Load unpacked** and select the extracted folder (the folder containing `manifest.json`).
+6. Visit any GitHub repository (e.g. `https://github.com/agilebotanist/lit-review-starter`) and click the **RepoReady** button in the repository header, or open the extension Side Panel and paste a repository URL.
+
+### Option B: Build from Source for Developers
+
+**Prerequisites:** **Node.js 18+** and **npm**
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+Then open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the generated `dist/` folder.
+
+To package a ready-to-install release archive (`release/RepoReady-v1.0.0.zip`):
+
+```bash
+npm run package
+```
+
+---
+
 ## Key Features
 
 ### 1. Clean 3-Item Root Bundle (Windows, macOS & Linux)
@@ -107,31 +140,7 @@ repoready/
 
 ---
 
-## Quick Start (Load Unpacked)
 
-### Prerequisites
-- **Node.js 18+** and **npm**
-
-### 1. Install, Test & Build
-```bash
-npm install
-npm test
-npm run build
-```
-
-### 2. Load in Chrome, Brave, or Edge
-1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
-2. Enable **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select the generated `dist/` folder.
-4. Visit any GitHub repository (e.g. `https://github.com/agilebotanist/lit-review-starter`) and click the **RepoReady** button in the repository header (or paste the URL into the Side Panel).
-
-### 3. Package for Chrome Web Store
-```bash
-npm run package
-```
-Builds `dist/` and outputs `release/repoready-v1.0.0.zip`.
-
----
 
 ## Privacy & Security
 
