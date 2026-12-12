@@ -103,6 +103,22 @@ Every downloaded ZIP extracts to a calm, uncluttered 3-item root folder:
 
 ---
 
+## What RepoReady Runs Automatically (vs. Next Steps)
+
+### 1-Click Automatic Launch
+- **Standard Web Apps (Node.js):** `package.json` projects (React, Vite, Next.js, Vue, Express) — installs dependencies and opens the local dev server automatically.
+- **Local Python Apps & Tools:** `requirements.txt` or `pyproject.toml` projects with a clear entry point (`app.py`, `main.py`, Streamlit, Flask, FastAPI).
+- **Standard CLI Tools & Scripts:** Projects with a standard package manager and direct entry point without external services.
+
+### Tailored `Next Steps` Guidance (in `USER-GUIDE.html`)
+- **API-Key & Secret-Dependent Apps (`.env`):** AI wrappers, payment integrations, or services requiring your own private keys.
+- **Multi-Service & Docker Stacks:** Repositories relying on `docker-compose` or external databases.
+- **Hardware & IoT Projects:** Arduino, ESP8266, or sensor/camera-dependent code.
+- **Heavy Mobile Workspaces:** Android Studio or Xcode projects requiring emulators and native SDKs.
+- **Non-Runnable Repositories:** Awesome lists, documentation repos, or libraries/SDKs meant to be imported rather than executed standalone.
+
+---
+
 ## Project Structure
 
 ```text
