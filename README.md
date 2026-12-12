@@ -51,9 +51,20 @@ Every downloaded ZIP extracts to a calm, uncluttered 3-item root folder:
 
 ## Screenshots
 
-| Side Panel Analysis & Security Check | macOS / Linux OS Switch | GitHub Token Guide Modal |
-| :---: | :---: | :---: |
-| ![RepoReady Side Panel Analysis](docs/screenshots/01-analysis-windows.png) | ![RepoReady macOS & Linux Switch](docs/screenshots/02-macos-linux-switch.png) | ![RepoReady Token Guide](docs/screenshots/03-token-guide.png) |
+| 1. Instant Repo Analysis & Security Check | 2. Cross-Platform Support & Private Repos |
+| :---: | :---: |
+| <img src="docs/screenshots/01-sidepanel-security.png" alt="Instant Repo Analysis & Security Check" width="430" /> | <img src="docs/screenshots/02-cross-platform-and-token.png" alt="Cross-Platform Support & Private Repos" width="430" /> |
+| *Side Panel analyzing a repository with the expanded Security Check (`Safe`, OSV.dev CVEs, category bars, and verified official binary sources).* | *Switching target OS (`macOS` / `Linux` / `Windows`) and configuring an optional local GitHub token via the Token Guide.* |
+
+| 3. Clean 3-Item Extracted Folder | 4. Streamlined `USER-GUIDE.html` Dashboard |
+| :---: | :---: |
+| <img src="docs/screenshots/03-clean-3item-bundle.png" alt="Clean 3-Item Extracted Folder" width="430" /> | <img src="docs/screenshots/04-user-guide-welcome.png" alt="Streamlined USER-GUIDE.html Dashboard" width="430" /> |
+| *Uncluttered 3-item root (`START-<repo>.bat` / `.app` / `.desktop`, `USER-GUIDE.html`, and `<repo>/` with internal scripts tucked in `_repoready/`).* | *Clean 2-section welcome guide (`1-Step Launch` + `Security & Official Sources`) for standard runnable apps.* |
+
+| 5. Frictionless 1-Click Terminal Progress | 6. Smart "Next Steps" for Special Repos |
+| :---: | :---: |
+| <img src="docs/screenshots/05-terminal-progress.png" alt="Frictionless 1-Click Terminal Progress" width="430" /> | <img src="docs/screenshots/06-smart-next-steps.png" alt="Smart Next Steps for Special Repos" width="430" /> |
+| *Zero `(Y/n)` prompts on Safe repos, single-line in-place ASCII progress bar, and `127.0.0.1` loopback launch.* | *Conditional "Next Steps for This Project" card when API keys (`.env`), Docker/DB, mobile IDEs, or monorepos are detected.* |
 
 ---
 
