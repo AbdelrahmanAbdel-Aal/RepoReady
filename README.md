@@ -2,6 +2,8 @@
 
 **Turn any public or private GitHub repository into a clean, safe, 1-click setup bundle for Windows, macOS, and Linux.**
 
+[![Run with RepoReady](https://img.shields.io/badge/Run_with-RepoReady-2563EB?style=for-the-badge&logo=rocket&logoColor=white)](https://github.com/AbdelrahmanAbdel-Aal/RepoReady)
+
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
@@ -140,7 +142,23 @@ repoready/
 
 ---
 
+## For Repo Maintainers: Add the Badge
 
+Give visitors a 1-click setup experience right from your repository's `README.md`! Paste either badge snippet below so users can run your project effortlessly on **Windows**, **macOS**, or **Linux** with RepoReady:
+
+[![Run with RepoReady](https://img.shields.io/badge/Run_with-RepoReady-2563EB?style=for-the-badge&logo=rocket&logoColor=white)](https://github.com/AbdelrahmanAbdel-Aal/RepoReady)
+
+**Standard (`for-the-badge`):**
+```markdown
+[![Run with RepoReady](https://img.shields.io/badge/Run_with-RepoReady-2563EB?style=for-the-badge&logo=rocket&logoColor=white)](https://github.com/AbdelrahmanAbdel-Aal/RepoReady)
+```
+
+**Compact (`flat-square`):**
+```markdown
+[![Run with RepoReady](https://img.shields.io/badge/Run_with-RepoReady-2563EB?style=flat-square&logo=rocket&logoColor=white)](https://github.com/AbdelrahmanAbdel-Aal/RepoReady)
+```
+
+---
 
 ## Privacy & Security
 
