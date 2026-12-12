@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, FileText, ShieldCheck, Wrench } from 'lucide-react';
 import type { CompatibilityReport, OperatingSystem, RepositoryAnalysis } from '../../types';
 
+import { localizeNextStepsForOs } from '../../core/repo-archetype';
 import { sanitizeFolderName } from '../../core/security-validator';
 
 interface DetailsAccordionProps {
@@ -18,6 +19,7 @@ export const DetailsAccordion: React.FC<DetailsAccordionProps> = ({
   const [openKey, setOpenKey] = useState<string | null>('guide');
   const toggle = (key: string) => setOpenKey((cur) => (cur === key ? null : key));
   const safeRepoName = sanitizeFolderName(analysis.repo.repo);
+  const nextSteps = localizeNextStepsForOs(analysis.nextSteps ?? [], analysis, os);
 
   return (
     <section className="card">
@@ -51,6 +53,18 @@ export const DetailsAccordion: React.FC<DetailsAccordionProps> = ({
                 </>
               )}
             </ol>
+            {nextSteps.length > 0 && (
+              <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 7, background: 'var(--bg-canvas)', border: '1px solid var(--border-default)' }}>
+                <strong style={{ color: 'var(--text-primary)' }}>Next Steps for This Project:</strong>
+                <ul style={{ paddingLeft: 16, margin: '4px 0 0 0' }}>
+                  {nextSteps.map((s) => (
+                    <li key={s.archetype} style={{ marginTop: 3 }}>
+                      <strong style={{ color: 'var(--text-primary)' }}>{s.title}:</strong> {s.description}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {analysis.accountsAndKeys.length > 0 && (
               <p>
                 <strong>Accounts / API Keys:</strong> {analysis.accountsAndKeys.join('; ')}

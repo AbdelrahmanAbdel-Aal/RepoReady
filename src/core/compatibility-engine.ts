@@ -35,8 +35,10 @@ export function evaluateCompatibility(
     }
   }
 
-  if (device.os !== 'windows' && device.os !== 'unknown') {
-    deviceNotes.push('Automated .bat / PowerShell setup packages target Windows first. macOS/Linux users receive the repository snapshot, requirements manifest, and user guide.');
+  if (device.os === 'macos') {
+    deviceNotes.push('macOS setup packages use Start <repo>.app with Homebrew formulas and casks.');
+  } else if (device.os === 'linux') {
+    deviceNotes.push('Linux setup packages use START-<repo>.desktop and auto-detect APT, DNF, or Pacman.');
   }
 
   if (analysis.securityWarnings.some((w) => w.severity === 'blocked')) {

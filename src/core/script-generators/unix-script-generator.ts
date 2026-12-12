@@ -478,8 +478,9 @@ read -r -p "Press Enter to close..."
 set -euo pipefail
 BUNDLE_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 ROOT_DIR="$(cd "$BUNDLE_DIR/.." && pwd)"
+ESCAPED_ROOT="\${ROOT_DIR//\\'/\\'\\\\\\'\\'}"
 xattr -dr com.apple.quarantine "$ROOT_DIR" 2>/dev/null || true
-osascript -e "tell application \\"Terminal\\" to do script \\"cd '$ROOT_DIR' && './${safeRepoName}/_repoready/run.sh'\\"" -e "tell application \\"Terminal\\" to activate"
+osascript -e "tell application \\"Terminal\\" to do script \\"cd '$ESCAPED_ROOT' && './${safeRepoName}/_repoready/run.sh'\\"" -e "tell application \\"Terminal\\" to activate"
 `);
     return {
       runScript,

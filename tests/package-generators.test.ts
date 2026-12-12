@@ -8,6 +8,7 @@ import { analyzeRepositorySnapshot } from '../src/core/repository-analyzer';
 import { evaluateCompatibility } from '../src/core/compatibility-engine';
 import { buildCompleteSetupPackage } from '../src/core/setup-package-generator';
 import { generateLaunchScript, formatLaunchCommand } from '../src/core/script-generators/launch-generator';
+import { generateUserGuideHtml } from '../src/core/user-guide-generator';
 import type { SecurityAuditReport } from '../src/types';
 
 function getTopLevelItems(zip: JSZip, prefix: string): string[] {
@@ -368,6 +369,7 @@ describe('package-generators', () => {
     expect(macInstallSh).not.toContain('\r\n');
     expect(macVerifySh).toContain('Verification Summary:');
     expect(macVerifySh).not.toContain('\r\n');
+    expect(macZip.file('RepoReady-lit-review-starter/lit-review-starter/_repoready/SECURITY-AUDIT.md')).not.toBeNull();
     expect(macGuide).toContain('Start lit-review-starter.app');
 
     // 2. Linux routing
@@ -412,6 +414,7 @@ describe('package-generators', () => {
     expect(linuxInstall).toContain('command -v pacman');
     expect(linuxInstall).toContain('sudo apt-get install -y');
     expect(linuxInstall).not.toContain('\r\n');
+    expect(linuxZip.file('RepoReady-lit-review-starter/lit-review-starter/_repoready/SECURITY-AUDIT.md')).not.toBeNull();
   });
 
   it('requires explicit confirmation only when securityAudit riskLevel is high', async () => {
@@ -673,5 +676,182 @@ describe('package-generators', () => {
 
     expect(runSh).toContain('if ! docker info >/dev/null 2>&1; then');
     expect(runSh).toContain('Press Enter once Docker is running...');
+  });
+
+  it('keeps USER-GUIDE.html strictly 2 sections for standard runnable repos and renders Next Steps for special archetypes', () => {
+    const winDevice = {
+      os: 'windows' as const,
+      arch: 'x64' as const,
+      browser: 'chrome' as const,
+      archConfidence: 'high' as const,
+      isOverridden: false,
+    };
+
+    // 1. Standard runnable Vite + React app -> clean 2-section USER-GUIDE.html
+    const runnableAnalysis = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'todo-react',
+        fullName: 'example/todo-react',
+        description: 'Todo web app',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/todo-react',
+        stars: 20,
+        topics: [],
+        sizeKb: 20,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'package.json', type: 'blob' }, { path: 'package-lock.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({
+          name: 'todo-react',
+          dependencies: { react: '^18.0.0' },
+          devDependencies: { vite: '^5.4.0' },
+          scripts: { dev: 'vite' },
+        }),
+      },
+      releasesCount: 0,
+    });
+    expect(runnableAnalysis.nextSteps).toEqual([]);
+    const cleanGuide = generateUserGuideHtml(
+      runnableAnalysis,
+      winDevice,
+      evaluateCompatibility(runnableAnalysis, winDevice),
+      runnableAnalysis.requirements.filter((r) => r.selected),
+      sampleSafeAudit
+    );
+    expect(cleanGuide).toContain('1-Step Launch');
+    expect(cleanGuide).toContain('Security &amp; Official Sources');
+    expect(cleanGuide).not.toContain('Next Steps for This Project');
+
+    // 2. Library / SDK + requires-api-keys
+    const libWithEnv = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'my-sdk',
+        fullName: 'example/my-sdk',
+        description: 'Client SDK',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/my-sdk',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'package.json', type: 'blob' }, { path: '.env.example', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({ name: '@acme/my-sdk', main: 'dist/index.js' }),
+        '.env.example': 'ACME_API_KEY=\nACME_SECRET=\n',
+      },
+      releasesCount: 0,
+    });
+    const libGuide = generateUserGuideHtml(
+      libWithEnv,
+      winDevice,
+      evaluateCompatibility(libWithEnv, winDevice),
+      libWithEnv.requirements.filter((r) => r.selected),
+      sampleSafeAudit
+    );
+    expect(libGuide).toContain('Next Steps for This Project');
+    expect(libGuide).toContain('@acme/my-sdk');
+    expect(libGuide).toContain('ACME_API_KEY');
+    expect(libGuide).toContain('my-sdk/.env');
+
+    // 3. Mobile / Game (Flutter)
+    const flutterApp = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'flutter-app',
+        fullName: 'example/flutter-app',
+        description: 'Mobile app',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/flutter-app',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'pubspec.yaml', type: 'blob' }, { path: 'android/app/AndroidManifest.xml', type: 'blob' }],
+      truncatedTree: false,
+      files: { 'pubspec.yaml': 'name: flutter_app' },
+      releasesCount: 0,
+    });
+    const flutterGuide = generateUserGuideHtml(
+      flutterApp,
+      winDevice,
+      evaluateCompatibility(flutterApp, winDevice),
+      flutterApp.requirements.filter((r) => r.selected)
+    );
+    expect(flutterGuide).toContain('Next Steps for This Project');
+    expect(flutterGuide).toContain('Android Studio');
+
+    // 4. Docs-only repository
+    const docsRepo = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'study-notes',
+        fullName: 'example/study-notes',
+        description: 'Course notes',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/study-notes',
+        stars: 5,
+        topics: [],
+        sizeKb: 5,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [{ path: 'README.md', type: 'blob' }, { path: 'chapter1.md', type: 'blob' }],
+      truncatedTree: false,
+      files: { 'README.md': '# Study Notes' },
+      releasesCount: 0,
+    });
+    const docsGuide = generateUserGuideHtml(
+      docsRepo,
+      winDevice,
+      evaluateCompatibility(docsRepo, winDevice),
+      docsRepo.requirements.filter((r) => r.selected)
+    );
+    expect(docsGuide).toContain('Next Steps for This Project');
+    expect(docsGuide).toContain('study-notes/');
+
+    // 5. Embedded hardware + GPU/ML + Monorepo + OS-locked detection
+    const specializedRepo = analyzeRepositorySnapshot({
+      metadata: {
+        owner: 'example',
+        repo: 'edge-ml',
+        fullName: 'example/edge-ml',
+        description: 'Embedded + ML monorepo',
+        defaultBranch: 'main',
+        commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+        htmlUrl: 'https://github.com/example/edge-ml',
+        stars: 10,
+        topics: [],
+        sizeKb: 10,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+      tree: [
+        { path: 'platformio.ini', type: 'blob' },
+        { path: 'requirements.txt', type: 'blob' },
+        { path: 'pnpm-workspace.yaml', type: 'blob' },
+        { path: 'apps/web/package.json', type: 'blob' },
+        { path: 'packages/core/package.json', type: 'blob' },
+      ],
+      truncatedTree: false,
+      files: {
+        'requirements.txt': 'torch==2.5.0\ntransformers==4.45.0',
+        'README.md': 'This utility is macOS only and requires Xcode.',
+      },
+      releasesCount: 0,
+    });
+    const ids = (specializedRepo.nextSteps ?? []).map((s) => s.archetype);
+    expect(ids).toContain('embedded-hardware');
+    expect(ids).toContain('gpu-ml-heavy');
+    expect(ids).toContain('monorepo');
+    expect(ids).toContain('os-locked');
   });
 });

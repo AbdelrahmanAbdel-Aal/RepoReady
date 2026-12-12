@@ -6,6 +6,7 @@ import type {
   SecurityAuditReport,
 } from '../types';
 import { formatDeviceLabel } from './device-detection';
+import { localizeNextStepsForOs } from './repo-archetype';
 import { formatRiskLabel } from './security-scanner';
 import { sanitizeFolderName } from './security-validator';
 
@@ -63,6 +64,30 @@ export function generateUserGuideHtml(
         ? 'Minor configuration warnings · Safe for standard local use'
         : 'High-risk patterns detected · Review the full security report before running';
 
+  const localizedNextSteps = localizeNextStepsForOs(
+    analysis.nextSteps ?? [],
+    analysis,
+    device.os
+  );
+
+  const nextStepsCardHtml =
+    localizedNextSteps.length > 0
+      ? `
+  <div class="card next-steps">
+    <h2>Next Steps for This Project</h2>
+    <ul>
+      ${localizedNextSteps
+        .map((step) => {
+          const items = step.actionItems?.length
+            ? `<div>${step.actionItems.map((a) => `<code>${escapeHtml(a)}</code>`).join(' · ')}</div>`
+            : '';
+          return `<li><strong>${escapeHtml(step.title)}:</strong> ${escapeHtml(step.description)}${items}</li>`;
+        })
+        .join('\n      ')}
+    </ul>
+  </div>`
+      : '';
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -82,6 +107,8 @@ export function generateUserGuideHtml(
     .launcher-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px 14px; font-size: 15px; font-weight: 600; color: #f0f6fc; margin: 10px 0; }
     .folder-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px 16px; margin-top: 14px; }
     .folder-box ul { margin: 6px 0 0 0; padding-left: 18px; }
+    .next-steps { border-color: #d2992288; background: linear-gradient(135deg, #161b22 0%, #221d14 100%); }
+    .next-steps ul { margin: 8px 0 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
     code { background: #0d1117; padding: 2px 6px; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; border: 1px solid #30363d; }
   </style>
 </head>
@@ -111,7 +138,7 @@ export function generateUserGuideHtml(
       </ul>
     </div>
   </div>
-
+${nextStepsCardHtml}
   <div class="card">
     <h2>Security &amp; Official Sources</h2>
     <p><span class="pill ${riskClass}">${escapeHtml(riskLabel)}</span> ${escapeHtml(riskMessage)}</p>

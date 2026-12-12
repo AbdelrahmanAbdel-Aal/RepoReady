@@ -5,6 +5,7 @@ import type {
 } from '../types';
 import type { RepoSnapshot } from './github-client';
 import { runRuleBasedDetection } from './dependency-detector';
+import { detectRepoNextSteps } from './repo-archetype';
 import { auditSecurityFindings } from './security-validator';
 
 /**
@@ -155,7 +156,7 @@ export function analyzeRepositorySnapshot(snapshot: RepoSnapshot): RepositoryAna
     });
   }
 
-  return {
+  const baseAnalysis: RepositoryAnalysis = {
     repo: snapshot.metadata,
     analyzedAt: new Date().toISOString(),
     analysisConfidence,
@@ -178,4 +179,7 @@ export function analyzeRepositorySnapshot(snapshot: RepoSnapshot): RepositoryAna
     inspectedFiles: Object.keys(snapshot.files).sort(),
     securityWarnings,
   };
+
+  baseAnalysis.nextSteps = detectRepoNextSteps(snapshot, baseAnalysis);
+  return baseAnalysis;
 }

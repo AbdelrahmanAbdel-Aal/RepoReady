@@ -285,8 +285,11 @@ export function runRuleBasedDetection(ctx: DetectionContext): DetectionAccumulat
     addRequirement(acc, 'cmake', 'required', { sourceFile: 'CMakeLists.txt', snippet: 'CMakeLists.txt', reason: 'CMake C/C++ build file detected.' });
   }
 
-  // --- 5. .env.example ---
-  const envExample = findFileInsensitive(ctx.files, '.env.example') ?? findFileInsensitive(ctx.files, '.env.sample');
+  // --- 5. .env.example / .env.template / .env.sample ---
+  const envExample =
+    findFileInsensitive(ctx.files, '.env.example') ??
+    findFileInsensitive(ctx.files, '.env.template') ??
+    findFileInsensitive(ctx.files, '.env.sample');
   if (envExample) {
     const [filePath, raw] = envExample;
     for (const line of raw.split(/\r?\n/)) {

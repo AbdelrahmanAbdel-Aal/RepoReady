@@ -41,6 +41,7 @@ try {
   await page.locator('button[title="Analyze repository"]').click();
 
   await page.locator('button:has-text("Download Complete Setup")').waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('.audit-header-btn').waitFor({ state: 'visible', timeout: 15000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(outDir, '01-analysis-windows.png') });
 
@@ -48,7 +49,7 @@ try {
   await page.locator('button[title="Correct detected OS or CPU architecture"]').click();
   await page.locator('select').first().selectOption('macos');
   await page.locator('button:has-text("Apply")').click();
-  await page.locator('code:has-text("1-SETUP.command")').first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('code:has-text("Start lit-review-starter.app")').first().waitFor({ state: 'visible', timeout: 10000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(outDir, '02-macos-linux-switch.png') });
 

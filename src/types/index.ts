@@ -127,6 +127,24 @@ export interface McpConfiguration {
   sourceFile: string;
 }
 
+export type RepoArchetypeId =
+  | 'library-sdk'
+  | 'requires-api-keys'
+  | 'requires-database-docker'
+  | 'mobile-game'
+  | 'embedded-hardware'
+  | 'gpu-ml-heavy'
+  | 'os-locked'
+  | 'monorepo'
+  | 'docs-only';
+
+export interface RepoNextStepItem {
+  archetype: RepoArchetypeId;
+  title: string;
+  description: string;
+  actionItems?: string[];
+}
+
 export interface RepositoryAnalysis {
   repo: RepoMetadata;
   analyzedAt: string;
@@ -149,6 +167,7 @@ export interface RepositoryAnalysis {
   manualSteps: string[];
   inspectedFiles: string[];
   securityWarnings: SecurityFinding[];
+  nextSteps?: RepoNextStepItem[];
 }
 
 export type CompatibilityLevel = 'compatible' | 'partial' | 'incompatible' | 'unknown';

@@ -1,47 +1,98 @@
 # RepoReady
 
-**Turn any public or private GitHub repository into a ready-to-run, OS-specific setup package.**
+**Turn any public or private GitHub repository into a clean, safe, 1-click setup bundle for Windows, macOS, and Linux.**
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Chrome Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-20%20Passing-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-30%20Passing-brightgreen)](tests/)
 
 ---
 
 ## Overview
 
-Setting up unfamiliar GitHub repositories often means hunting through scattered READMEs, guessing runtime versions, and manually translating Linux/macOS instructions to Windows (or vice versa).
+Setting up unfamiliar GitHub repositories often means hunting through scattered READMEs, guessing runtime versions, debugging environment variables, and translating Linux/macOS instructions to Windows (or vice versa).
 
-**RepoReady** is a Manifest V3 browser extension for **Google Chrome**, **Brave**, and **Microsoft Edge** that eliminates that friction. Directly from any GitHub repository page, it inspects the repository's manifests and documentation, evaluates compatibility with your device, and generates a pinned, OS-specific setup, verification, and launch bundle (`RepoReady-<repo>-<os>.zip`) — **100% locally in your browser** with no backend server.
+**RepoReady** is a Manifest V3 browser extension for **Google Chrome**, **Brave**, and **Microsoft Edge** that eliminates that friction. Directly from any GitHub repository page, it audits the repository's safety, evaluates device compatibility, and packages a pinned, OS-specific, 1-click bundle (`RepoReady-<repo>-<os>.zip`) — **100% locally in your browser** with zero backend server.
 
 ---
 
 ## Key Features
 
-- **Cross-Platform Setup Automation**
-  - **Windows**: Generates `1-SETUP.bat`, `2-VERIFY.bat`, `3-START.bat`, and PowerShell scripts (`setup/install.ps1`, `configure.ps1`, `verify.ps1`) with **WinGet** and `npm` integration.
-  - **macOS**: Generates double-clickable `.command` scripts (`1-SETUP.command`, `2-VERIFY.command`, `3-START.command`) with **Homebrew** (`brew install` / `brew install --cask`) and UNIX `0755` permissions.
-  - **Linux**: Generates `.sh` scripts (`1-SETUP.sh`, `2-VERIFY.sh`, `3-START.sh`) that auto-detect **APT** (`apt-get`), **DNF**, or **Pacman**, with UNIX `0755` permissions and LF line endings.
-- **Private Repository Support**
-  - Optional GitHub Personal Access Token (`ghp_...` / `github_pat_...`) stored exclusively in `chrome.storage.local`.
-  - Automatic token normalization, 400ms debounced auto-analysis on paste, authenticated `api.github.com` zipball bundling, clear HTTP `401`/`403`/`404` diagnostics, and an in-app **Token Guide** modal.
-- **Subfolder Manifest & Fallback Language Detection**
-  - Inspects root and nested manifests up to depth 3 (`requirements.txt`, `pyproject.toml`, `uv.lock`, `environment.yml`, `package.json`, `Dockerfile`, `docker-compose.yml`, `Cargo.toml`, `go.mod`, `pom.xml`, `build.gradle`).
-  - Falls back to `.ipynb`, `.py`, and repository primary-language metadata when manifests are absent, and automatically includes Node.js when `npmGlobalPackage` CLI tools (such as `codex` or `claude-code`) are detected.
-- **Security Guardrails**
-  - Blocks dangerous shell patterns (`curl | sh`, `wget | bash`, `irm | iex`, `eval`, command substitution `$(...)`/backticks, `rm -rf /`, Defender tampering).
-  - Sanitizes ZIP entries against Zip Slip path traversal and Windows reserved filenames, and requires explicit user confirmation before executing any generated setup or verification command.
+### 1. Clean 3-Item Root Bundle (Windows, macOS & Linux)
+Every downloaded ZIP extracts to a calm, uncluttered 3-item root folder:
+1. **One-Click Named Launcher**:
+   - **Windows**: `START-<repo>.bat` (CRLF, ASCII-safe, paired with `<repo>/_repoready/run-install.ps1`, `install.ps1`, `configure.ps1`, and `verify.ps1` encoded with UTF-8 BOM + CRLF).
+   - **macOS**: `Start <repo>.app` application bundle (`Contents/Info.plist`, embedded Play-button `Contents/Resources/AppIcon.icns`, and `Contents/MacOS/run` with `0755` permissions and automatic `com.apple.quarantine` removal, launching `<repo>/_repoready/run.sh`).
+   - **Linux**: `START-<repo>.desktop` launcher (`0755` permissions, `Icon=media-playback-start`, `Terminal=true`) executing `<repo>/_repoready/run.sh`.
+2. **`USER-GUIDE.html`**: Standalone welcome and security dashboard.
+3. **`<repo>/` Source Folder**: Contains the pinned repository snapshot, with all internal technical scripts, logs, and manifests tucked cleanly inside `<repo>/_repoready/` (`REQUIREMENTS.json`, `SECURITY-AUDIT.md`, `install.log`, `setup-report.txt`, and `.setup-complete`).
+
+### 2. Progressive-Disclosure Security Check
+- **Everyday View (`Safe` / `Medium` / `Not Safe`)**: Collapsed by default for `Safe` and `Medium` repositories so users see a clear status pill; auto-expands when `Not Safe` (`high` risk) with a mandatory review checkbox before downloading.
+- **Live CVE & Static Analysis**: Queries `https://api.osv.dev/v1/querybatch` for `npm`, `PyPI`, `Go`, `crates.io`, and `Maven` advisories (failing gracefully if offline), inspects `package.json` install hooks (`preinstall`, `install`, `postinstall`, `prepare`), `setup.py`, `Makefile`, `Dockerfile`, and shell/PowerShell/batch scripts for malicious patterns, checks lockfile & secret hygiene, maps tools to verified official package managers (**WinGet**, **Homebrew**, **APT / DNF / Pacman**), and binds local dev servers (`Vite`, `Next.js`, `Streamlit`) to `127.0.0.1`.
+- **Standalone Audit Export**: Export `RepoReady-Security-Audit-<repo>.md` directly from the Side Panel without downloading the repository, and inspect `<repo>/_repoready/SECURITY-AUDIT.md` inside every generated bundle.
+
+### 3. Frictionless Non-Interactive Setup & Live Progress
+- **Zero Hidden Prompts**: Automatically sets `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`, `CI=true`, `NPM_CONFIG_YES=true`, `PIP_NO_INPUT=1`, `HOMEBREW_NO_AUTO_UPDATE=1`, `DEBIAN_FRONTEND=noninteractive`, `--disable-interactivity` on `winget`, and closes `stdin` (`< nul` / `< /dev/null`). Safe/Medium repositories auto-install without `(Y/n)` pauses.
+- **Single-Line ASCII Progress Bar**: Streams verbose output to `<repo>/_repoready/install.log` while rendering a clean in-place percentage progress bar (`[####################] 100%  Dependencies installed!`) and refreshing `PATH` in-session.
+- **Smart Runtime Helpers**: Auto-creates `.env` from `.env.example`/`.env.template`/`.env.sample` and warns on placeholder keys, auto-activates `.venv`/`venv` and Conda (`environment.yml`), checks Docker daemon readiness before container commands, and skips redundant setup on repeat runs via `<repo>/_repoready/.setup-complete`.
+
+### 4. Streamlined `USER-GUIDE.html` & Smart Archetype Next Steps
+- Standard runnable apps keep `USER-GUIDE.html` strictly at **2 clean sections** (`1-Step Launch` + `Security & Official Sources`).
+- When manual follow-up is needed, a conditional **Next Steps for This Project** card appears automatically for 9 archetypes: `library-sdk`, `requires-api-keys`, `requires-database-docker`, `mobile-game`, `embedded-hardware`, `gpu-ml-heavy`, `os-locked`, `monorepo`, and `docs-only`.
+
+### 5. Private Repository Support
+- Optional GitHub Personal Access Token (`ghp_...` / `github_pat_...`) stored solely in `chrome.storage.local` with automatic normalization, 400ms debounced re-analysis on paste, authenticated zipball bundling, clear HTTP `401`/`403`/`404` diagnostics, and an in-app **Token Guide** modal.
 
 ---
 
 ## Screenshots
 
-| Windows Analysis & Setup | macOS / Linux OS Switch | GitHub Token Guide Modal |
+| Side Panel Analysis & Security Check | macOS / Linux OS Switch | GitHub Token Guide Modal |
 | :---: | :---: | :---: |
-| ![RepoReady Windows Analysis](docs/screenshots/01-analysis-windows.png) | ![RepoReady macOS & Linux Switch](docs/screenshots/02-macos-linux-switch.png) | ![RepoReady Token Guide](docs/screenshots/03-token-guide.png) |
+| ![RepoReady Side Panel Analysis](docs/screenshots/01-analysis-windows.png) | ![RepoReady macOS & Linux Switch](docs/screenshots/02-macos-linux-switch.png) | ![RepoReady Token Guide](docs/screenshots/03-token-guide.png) |
+
+---
+
+## Project Structure
+
+```text
+repoready/
+├── manifest.json                         # Chrome Manifest V3 configuration & permissions
+├── PRIVACY.md                            # Chrome Web Store privacy policy
+├── docs/screenshots/                     # High-resolution UI screenshots
+├── scripts/
+│   ├── capture-screenshots.mjs           # Playwright UI screenshot capture script
+│   └── package-release.mjs               # Release ZIP packager (release/repoready-v1.0.0.zip)
+├── src/
+│   ├── background/service-worker.ts      # MV3 service worker (side panel & downloads)
+│   ├── content/github-injector.ts        # GitHub repository header button injector
+│   ├── core/
+│   │   ├── compatibility-engine.ts       # OS & architecture compatibility evaluator
+│   │   ├── dependency-detector.ts        # Rule-based manifest, script, & doc detector
+│   │   ├── device-detection.ts           # OS, CPU arch, & browser detection
+│   │   ├── download-manager.ts           # Chrome downloads & safe URL enforcement
+│   │   ├── github-client.ts              # GitHub REST & archive client + token helper
+│   │   ├── repo-archetype.ts             # 9-archetype detector & tailored Next Steps
+│   │   ├── repository-analyzer.ts        # Repository snapshot analyzer
+│   │   ├── security-scanner.ts           # OSV.dev CVE & supply-chain security scanner
+│   │   ├── security-validator.ts         # Command & Zip Slip sanitization
+│   │   ├── setup-package-generator.ts    # 3-item cross-platform ZIP packager
+│   │   ├── software-registry.ts          # Verified WinGet / Brew / APT / DNF / Pacman lookup
+│   │   ├── user-guide-generator.ts       # Visual USER-GUIDE.html welcome dashboard
+│   │   └── script-generators/
+│   │       ├── launch-generator.ts       # Windows START-<repo>.bat & 127.0.0.1 wrapper
+│   │       ├── setup-generator.ts        # Windows install.ps1, configure.ps1, run-install.ps1
+│   │       ├── verify-generator.ts       # Windows verify.ps1
+│   │       └── unix-script-generator.ts  # macOS .app, Linux .desktop, & _repoready/*.sh
+│   ├── data/software-registry.json       # Cross-platform verified software metadata
+│   ├── sidepanel/                        # React + TypeScript Side Panel UI
+│   └── types/index.ts                    # Shared TypeScript interfaces
+└── tests/                                # Vitest unit & integration test suites
+```
 
 ---
 
@@ -61,23 +112,19 @@ npm run build
 1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
 2. Enable **Developer mode** (top-right toggle).
 3. Click **Load unpacked** and select the generated `dist/` folder.
-4. Navigate to any GitHub repository (e.g. `https://github.com/agilebotanist/lit-review-starter`) and click the **RepoReady** button in the repository header.
+4. Visit any GitHub repository (e.g. `https://github.com/agilebotanist/lit-review-starter`) and click the **RepoReady** button in the repository header (or paste the URL into the Side Panel).
 
----
-
-## Release Packaging
-
-To run the full TypeScript check, production Vite build, and create a Chrome Web Store-ready archive in `release/repoready-v1.0.0.zip`:
-
+### 3. Package for Chrome Web Store
 ```bash
 npm run package
 ```
+Builds `dist/` and outputs `release/repoready-v1.0.0.zip`.
 
 ---
 
 ## Privacy & Security
 
-RepoReady collects **zero** personal data, analytics, or telemetry. All repository analysis and ZIP/script generation run locally in your browser. Optional GitHub tokens are stored solely in `chrome.storage.local` on your device and sent only to GitHub's official APIs.
+RepoReady collects **zero** personal data, analytics, or telemetry. All repository inspection, security scanning, and ZIP/script generation happen **100% locally** inside your browser. Optional GitHub tokens are stored solely in `chrome.storage.local` on your device and sent only to GitHub's official APIs.
 
 See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md) for full details.
 
