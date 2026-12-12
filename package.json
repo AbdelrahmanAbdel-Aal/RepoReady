@@ -1,6 +1,6 @@
 {
   "name": "repoready-extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "RepoReady — Universal GitHub Repository Setup Assistant (Chrome/Brave/Edge MV3 Extension)",
   "type": "module",

@@ -15,6 +15,7 @@ import { parseGitHubRepoUrl, sanitizeFolderName } from '../core/security-validat
 import { analyzeRepositorySecurity, generateSecurityAuditMarkdown } from '../core/security-scanner';
 import { fetchRepoSnapshot, getPinnedZipArchiveUrl, normalizeGitHubToken } from '../core/github-client';
 import { analyzeRepositorySnapshot } from '../core/repository-analyzer';
+import { evaluateLaunchReadiness } from '../core/repo-archetype';
 import { evaluateCompatibility } from '../core/compatibility-engine';
 import { downloadSoftwareRequirement, triggerBrowserDownload } from '../core/download-manager';
 import { buildCompleteSetupPackage } from '../core/setup-package-generator';
@@ -400,6 +401,7 @@ export const App: React.FC = () => {
           />
 
           <ActionButtons
+            launchReadiness={evaluateLaunchReadiness(analysis, device.os)}
             hasSelectedSoftware={selectedRequirements.length > 0}
             isBuildingPackage={isBuildingPackage}
             requiresSecurityAck={requiresSecurityAck}

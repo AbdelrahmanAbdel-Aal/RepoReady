@@ -1,7 +1,9 @@
 import React from 'react';
 import { Archive, ExternalLink, Package } from 'lucide-react';
+import type { LaunchReadinessInfo } from '../../core/repo-archetype';
 
 interface ActionButtonsProps {
+  launchReadiness: LaunchReadinessInfo;
   hasSelectedSoftware: boolean;
   isBuildingPackage: boolean;
   requiresSecurityAck: boolean;
@@ -13,6 +15,7 @@ interface ActionButtonsProps {
 }
 
 export const ActionButtons: React.FC<ActionButtonsProps> = ({
+  launchReadiness,
   hasSelectedSoftware,
   isBuildingPackage,
   requiresSecurityAck,
@@ -38,6 +41,15 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
         </label>
       </div>
     )}
+
+    <div
+      className={`launch-readiness ${launchReadiness.status}`}
+      role="status"
+      aria-live="polite"
+    >
+      <div className="launch-readiness-label">{launchReadiness.label}</div>
+      <div className="launch-readiness-subtext">{launchReadiness.subtext}</div>
+    </div>
 
     <button
       className="btn-primary"

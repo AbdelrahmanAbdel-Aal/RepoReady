@@ -9,7 +9,7 @@
 [![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Chrome Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-30%20Passing-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-31%20Passing-brightgreen)](tests/)
 
 ---
 
@@ -27,8 +27,8 @@ Setting up unfamiliar GitHub repositories often means hunting through scattered 
 
 No Node.js, coding tools, or build steps required:
 
-1. Download **`RepoReady-v1.0.0.zip`** from the [Latest GitHub Release](https://github.com/AbdelrahmanAbdel-Aal/RepoReady/releases/latest).
-2. Extract (unzip) `RepoReady-v1.0.0.zip` into a permanent folder on your computer.
+1. Download **`RepoReady-v1.0.1.zip`** from the [Latest GitHub Release](https://github.com/AbdelrahmanAbdel-Aal/RepoReady/releases/latest).
+2. Extract (unzip) `RepoReady-v1.0.1.zip` into a permanent folder on your computer.
 3. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
 4. Enable **Developer mode** using the toggle in the top-right corner.
 5. Click **Load unpacked** and select the extracted folder (the folder containing `manifest.json`).
@@ -46,7 +46,7 @@ npm run build
 
 Then open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the generated `dist/` folder.
 
-To package a ready-to-install release archive (`release/RepoReady-v1.0.0.zip`):
+To package a ready-to-install release archive (`release/RepoReady-v1.0.1.zip`):
 
 ```bash
 npm run package
@@ -75,7 +75,8 @@ Every downloaded ZIP extracts to a calm, uncluttered 3-item root folder:
 - **Single-Line ASCII Progress Bar**: Streams verbose output to `<repo>/_repoready/install.log` while rendering a clean in-place percentage progress bar (`[####################] 100%  Dependencies installed!`) and refreshing `PATH` in-session.
 - **Smart Runtime Helpers**: Auto-creates `.env` from `.env.example`/`.env.template`/`.env.sample` and warns on placeholder keys, auto-activates `.venv`/`venv` and Conda (`environment.yml`), checks Docker daemon readiness before container commands, and skips redundant setup on repeat runs via `<repo>/_repoready/.setup-complete`.
 
-### 4. Streamlined `USER-GUIDE.html` & Smart Archetype Next Steps
+### 4. Pre-Download Launch Readiness & Smart `USER-GUIDE.html` Guidance
+- **Pre-Download Launch Readiness Indicator**: Immediately above **Download Complete Setup**, the Side Panel displays whether the scanned repo is **`⚡ 1-Click Launch Ready`** or **`📋 Guided Setup · Extra steps in USER-GUIDE.html`** (with the specific detected reason, such as `.env` API keys, Docker/databases, hardware/mobile SDKs, or non-runnable docs/libraries).
 - Standard runnable apps keep `USER-GUIDE.html` strictly at **2 clean sections** (`1-Step Launch` + `Security & Official Sources`).
 - When manual follow-up is needed, a conditional **Next Steps for This Project** card appears automatically for 9 archetypes: `library-sdk`, `requires-api-keys`, `requires-database-docker`, `mobile-game`, `embedded-hardware`, `gpu-ml-heavy`, `os-locked`, `monorepo`, and `docs-only`.
 
@@ -128,7 +129,7 @@ repoready/
 ├── docs/screenshots/                     # High-resolution UI screenshots
 ├── scripts/
 │   ├── capture-screenshots.mjs           # Playwright UI screenshot capture script
-│   └── package-release.mjs               # Release ZIP packager (release/repoready-v1.0.0.zip)
+│   └── package-release.mjs               # Release ZIP packager (release/RepoReady-v1.0.1.zip)
 ├── src/
 │   ├── background/service-worker.ts      # MV3 service worker (side panel & downloads)
 │   ├── content/github-injector.ts        # GitHub repository header button injector

@@ -465,3 +465,43 @@ body {
   border-radius: 7px;
   padding: 7px 9px;
 }
+
+.launch-readiness {
+  border-radius: 8px;
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--border-default);
+}
+
+.launch-readiness.ready {
+  background: rgba(63, 185, 80, 0.11);
+  border-color: rgba(63, 185, 80, 0.48);
+}
+
+.launch-readiness.guided {
+  background: rgba(210, 153, 34, 0.12);
+  border-color: rgba(210, 153, 34, 0.5);
+}
+
+.launch-readiness-label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.launch-readiness.ready .launch-readiness-label {
+  color: var(--success);
+}
+
+.launch-readiness.guided .launch-readiness-label {
+  color: var(--warning);
+}
+
+.launch-readiness-subtext {
+  font-size: 11px;
+  color: var(--text-primary);
+  opacity: 0.88;
+  line-height: 1.35;
+}

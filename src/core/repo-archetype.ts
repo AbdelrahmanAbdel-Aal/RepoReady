@@ -244,3 +244,57 @@ export function localizeNextStepsForOs(
     };
   });
 }
+
+export interface LaunchReadinessInfo {
+  status: 'ready' | 'guided';
+  label: string;
+  subtext: string;
+  reasons: string[];
+}
+
+const ARCHETYPE_REASON_MAP: Record<string, string> = {
+  'requires-api-keys': 'Requires .env / API keys',
+  'requires-database-docker': 'Docker / multi-service setup',
+  'embedded-hardware': 'Hardware / mobile environment',
+  'mobile-game': 'Hardware / mobile environment',
+  'library-sdk': 'Library / non-runnable repo',
+  'docs-only': 'Library / non-runnable repo',
+  'gpu-ml-heavy': 'Requires NVIDIA GPU / CUDA',
+  'os-locked': 'OS compatibility restriction',
+  'monorepo': 'Monorepo workspace setup',
+};
+
+export function evaluateLaunchReadiness(
+  analysis: RepositoryAnalysis,
+  targetOs: OperatingSystem
+): LaunchReadinessInfo {
+  const localizedSteps = localizeNextStepsForOs(analysis.nextSteps ?? [], analysis, targetOs);
+
+  if (localizedSteps.length === 0 && analysis.isExecutable) {
+    return {
+      status: 'ready',
+      label: '⚡ 1-Click Launch Ready',
+      subtext: 'Auto-installs & launches locally via START script',
+      reasons: [],
+    };
+  }
+
+  const reasons = Array.from(
+    new Set(
+      localizedSteps
+        .map((step) => ARCHETYPE_REASON_MAP[step.archetype] ?? step.title)
+        .filter(Boolean)
+    )
+  );
+
+  if (reasons.length === 0) {
+    reasons.push('Manual setup steps detected');
+  }
+
+  return {
+    status: 'guided',
+    label: '📋 Guided Setup · Extra steps in USER-GUIDE.html',
+    subtext: reasons.slice(0, 2).join(' · '),
+    reasons,
+  };
+}

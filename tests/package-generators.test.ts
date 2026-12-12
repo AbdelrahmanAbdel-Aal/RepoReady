@@ -5,6 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import JSZip from 'jszip';
 import { analyzeRepositorySnapshot } from '../src/core/repository-analyzer';
+import { evaluateLaunchReadiness } from '../src/core/repo-archetype';
 import { evaluateCompatibility } from '../src/core/compatibility-engine';
 import { buildCompleteSetupPackage } from '../src/core/setup-package-generator';
 import { generateLaunchScript, formatLaunchCommand } from '../src/core/script-generators/launch-generator';
@@ -859,5 +860,91 @@ describe('package-generators', () => {
     expect(ids).toContain('gpu-ml-heavy');
     expect(ids).toContain('monorepo');
     expect(ids).toContain('os-locked');
+  });
+
+  it('evaluates pre-download launch readiness for 1-click vs guided setup repositories', () => {
+    const baseMeta = {
+      owner: 'example',
+      repo: 'demo-app',
+      fullName: 'example/demo-app',
+      description: 'Demo application',
+      defaultBranch: 'main',
+      commitSha: 'abcdef1234567890abcdef1234567890abcdef12',
+      htmlUrl: 'https://github.com/example/demo-app',
+      stars: 20,
+      topics: [],
+      sizeKb: 20,
+      updatedAt: '2026-12-01T00:00:00Z',
+    };
+
+    // Standard Node.js / Vite app -> 1-Click Launch Ready
+    const nodeApp = analyzeRepositorySnapshot({
+      metadata: baseMeta,
+      tree: [{ path: 'package.json', type: 'blob' }, { path: 'package-lock.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({
+          name: 'demo-app',
+          dependencies: { react: '^18.0.0' },
+          devDependencies: { vite: '^5.4.0' },
+          scripts: { dev: 'vite' },
+        }),
+      },
+      releasesCount: 0,
+    });
+    const nodeReadiness = evaluateLaunchReadiness(nodeApp, 'windows');
+    expect(nodeReadiness.status).toBe('ready');
+    expect(nodeReadiness.label).toBe('⚡ 1-Click Launch Ready');
+    expect(nodeReadiness.subtext).toBe('Auto-installs & launches locally via START script');
+    expect(nodeReadiness.reasons).toEqual([]);
+
+    // Standard Python app (requirements.txt + app.py) -> 1-Click Launch Ready
+    const pyApp = analyzeRepositorySnapshot({
+      metadata: baseMeta,
+      tree: [{ path: 'requirements.txt', type: 'blob' }, { path: 'app.py', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'requirements.txt': 'flask==3.0.0',
+        'app.py': 'from flask import Flask\napp = Flask(__name__)',
+      },
+      releasesCount: 0,
+    });
+    const pyReadiness = evaluateLaunchReadiness(pyApp, 'macos');
+    expect(pyReadiness.status).toBe('ready');
+    expect(pyReadiness.label).toBe('⚡ 1-Click Launch Ready');
+
+    // Repo with .env.example & docker-compose.yml -> Guided Setup Required
+    const guidedEnvDocker = analyzeRepositorySnapshot({
+      metadata: baseMeta,
+      tree: [
+        { path: 'package.json', type: 'blob' },
+        { path: '.env.example', type: 'blob' },
+        { path: 'docker-compose.yml', type: 'blob' },
+      ],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({ name: 'demo-app', scripts: { dev: 'next dev' } }),
+        '.env.example': 'OPENAI_API_KEY=\nDATABASE_URL=\n',
+        'docker-compose.yml': 'services:\n  db:\n    image: postgres:16',
+      },
+      releasesCount: 0,
+    });
+    const envDockerReadiness = evaluateLaunchReadiness(guidedEnvDocker, 'windows');
+    expect(envDockerReadiness.status).toBe('guided');
+    expect(envDockerReadiness.label).toBe('📋 Guided Setup · Extra steps in USER-GUIDE.html');
+    expect(envDockerReadiness.subtext).toContain('Requires .env / API keys');
+    expect(envDockerReadiness.subtext).toContain('Docker / multi-service setup');
+
+    // Docs / library repo -> Guided Setup Required
+    const docsOnly = analyzeRepositorySnapshot({
+      metadata: baseMeta,
+      tree: [{ path: 'README.md', type: 'blob' }],
+      truncatedTree: false,
+      files: { 'README.md': '# Awesome Notes' },
+      releasesCount: 0,
+    });
+    const docsReadiness = evaluateLaunchReadiness(docsOnly, 'linux');
+    expect(docsReadiness.status).toBe('guided');
+    expect(docsReadiness.subtext).toContain('Library / non-runnable repo');
   });
 });
