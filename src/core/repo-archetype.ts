@@ -248,7 +248,7 @@ export function localizeNextStepsForOs(
 export interface LaunchReadinessInfo {
   status: 'ready' | 'guided';
   label: string;
-  subtext: string;
+  detail: string;
   reasons: string[];
 }
 
@@ -273,8 +273,8 @@ export function evaluateLaunchReadiness(
   if (localizedSteps.length === 0 && analysis.isExecutable) {
     return {
       status: 'ready',
-      label: '⚡ 1-Click Launch Ready',
-      subtext: 'Auto-installs & launches locally via START script',
+      label: 'This repo can be launched in 1 click',
+      detail: 'Auto-installs & runs locally via START script',
       reasons: [],
     };
   }
@@ -293,8 +293,8 @@ export function evaluateLaunchReadiness(
 
   return {
     status: 'guided',
-    label: '📋 Guided Setup · Extra steps in USER-GUIDE.html',
-    subtext: reasons.slice(0, 2).join(' · '),
+    label: 'This repo needs extra steps (included in USER-GUIDE.html)',
+    detail: reasons.slice(0, 2).join(' · '),
     reasons,
   };
 }

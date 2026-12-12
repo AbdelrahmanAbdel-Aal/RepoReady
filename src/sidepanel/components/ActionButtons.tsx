@@ -48,7 +48,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
       aria-live="polite"
     >
       <div className="launch-readiness-label">{launchReadiness.label}</div>
-      <div className="launch-readiness-subtext">{launchReadiness.subtext}</div>
+      <div className="launch-readiness-subtext">{launchReadiness.detail}</div>
     </div>
 
     <button

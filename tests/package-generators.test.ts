@@ -894,8 +894,8 @@ describe('package-generators', () => {
     });
     const nodeReadiness = evaluateLaunchReadiness(nodeApp, 'windows');
     expect(nodeReadiness.status).toBe('ready');
-    expect(nodeReadiness.label).toBe('⚡ 1-Click Launch Ready');
-    expect(nodeReadiness.subtext).toBe('Auto-installs & launches locally via START script');
+    expect(nodeReadiness.label).toBe('This repo can be launched in 1 click');
+    expect(nodeReadiness.detail).toBe('Auto-installs & runs locally via START script');
     expect(nodeReadiness.reasons).toEqual([]);
 
     // Standard Python app (requirements.txt + app.py) -> 1-Click Launch Ready
@@ -911,7 +911,7 @@ describe('package-generators', () => {
     });
     const pyReadiness = evaluateLaunchReadiness(pyApp, 'macos');
     expect(pyReadiness.status).toBe('ready');
-    expect(pyReadiness.label).toBe('⚡ 1-Click Launch Ready');
+    expect(pyReadiness.label).toBe('This repo can be launched in 1 click');
 
     // Repo with .env.example & docker-compose.yml -> Guided Setup Required
     const guidedEnvDocker = analyzeRepositorySnapshot({
@@ -931,9 +931,9 @@ describe('package-generators', () => {
     });
     const envDockerReadiness = evaluateLaunchReadiness(guidedEnvDocker, 'windows');
     expect(envDockerReadiness.status).toBe('guided');
-    expect(envDockerReadiness.label).toBe('📋 Guided Setup · Extra steps in USER-GUIDE.html');
-    expect(envDockerReadiness.subtext).toContain('Requires .env / API keys');
-    expect(envDockerReadiness.subtext).toContain('Docker / multi-service setup');
+    expect(envDockerReadiness.label).toBe('This repo needs extra steps (included in USER-GUIDE.html)');
+    expect(envDockerReadiness.detail).toContain('Requires .env / API keys');
+    expect(envDockerReadiness.detail).toContain('Docker / multi-service setup');
 
     // Docs / library repo -> Guided Setup Required
     const docsOnly = analyzeRepositorySnapshot({
@@ -945,6 +945,7 @@ describe('package-generators', () => {
     });
     const docsReadiness = evaluateLaunchReadiness(docsOnly, 'linux');
     expect(docsReadiness.status).toBe('guided');
-    expect(docsReadiness.subtext).toContain('Library / non-runnable repo');
+    expect(docsReadiness.label).toBe('This repo needs extra steps (included in USER-GUIDE.html)');
+    expect(docsReadiness.detail).toContain('Library / non-runnable repo');
   });
 });

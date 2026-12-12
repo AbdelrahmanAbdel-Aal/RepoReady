@@ -76,7 +76,7 @@ Every downloaded ZIP extracts to a calm, uncluttered 3-item root folder:
 - **Smart Runtime Helpers**: Auto-creates `.env` from `.env.example`/`.env.template`/`.env.sample` and warns on placeholder keys, auto-activates `.venv`/`venv` and Conda (`environment.yml`), checks Docker daemon readiness before container commands, and skips redundant setup on repeat runs via `<repo>/_repoready/.setup-complete`.
 
 ### 4. Pre-Download Launch Readiness & Smart `USER-GUIDE.html` Guidance
-- **Pre-Download Launch Readiness Indicator**: Immediately above **Download Complete Setup**, the Side Panel displays whether the scanned repo is **`⚡ 1-Click Launch Ready`** or **`📋 Guided Setup · Extra steps in USER-GUIDE.html`** (with the specific detected reason, such as `.env` API keys, Docker/databases, hardware/mobile SDKs, or non-runnable docs/libraries).
+- **Pre-Download Launch Readiness Indicator**: Immediately above **Download Complete Setup**, the Side Panel displays **`This repo can be launched in 1 click`** or **`This repo needs extra steps (included in USER-GUIDE.html)`** (with the specific detected reason, such as `.env` API keys, Docker/databases, hardware/mobile SDKs, or non-runnable docs/libraries).
 - Standard runnable apps keep `USER-GUIDE.html` strictly at **2 clean sections** (`1-Step Launch` + `Security & Official Sources`).
 - When manual follow-up is needed, a conditional **Next Steps for This Project** card appears automatically for 9 archetypes: `library-sdk`, `requires-api-keys`, `requires-database-docker`, `mobile-game`, `embedded-hardware`, `gpu-ml-heavy`, `os-locked`, `monorepo`, and `docs-only`.
 
