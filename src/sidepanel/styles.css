@@ -223,8 +223,8 @@ body {
   top: calc(100% + 6px);
   right: 0;
   width: max-content;
-  max-width: min(260px, calc(100vw - 88px));
-  padding: 7px 9px;
+  max-width: 235px;
+  padding: 7px 10px;
   border-radius: 7px;
   background: #161b22;
   border: 1px solid #30363d;
@@ -234,7 +234,7 @@ body {
   line-height: 1.38;
   white-space: normal;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-  z-index: 40;
+  z-index: 100;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;

@@ -66,7 +66,6 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
               <span
                 className={`badge ${compatibility.level} badge-help`}
                 tabIndex={0}
-                title={tooltipTitle}
                 aria-label={`${compatibility.level}: ${tooltipTitle}`}
               >
                 {compatibility.level}
