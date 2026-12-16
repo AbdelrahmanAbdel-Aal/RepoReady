@@ -208,6 +208,54 @@ body {
 .badge.partial { color: var(--warning); border-color: var(--warning); }
 .badge.incompatible { color: var(--danger); border-color: var(--danger); }
 
+.badge-tooltip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.badge.badge-help {
+  cursor: help;
+}
+
+.badge-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 88px));
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: #161b22;
+  border: 1px solid #30363d;
+  color: #e6edf3;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.38;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.badge-tooltip-wrap:hover .badge-tooltip,
+.badge-tooltip-wrap:focus-within .badge-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.badge-tooltip-line {
+  display: block;
+}
+
 .accordion-item {
   border-top: 1px solid var(--border-default);
   padding: 8px 0;

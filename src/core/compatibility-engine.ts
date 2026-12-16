@@ -66,10 +66,16 @@ export function evaluateCompatibility(
   }
 
   if (warnings.length > 0 || analysis.analysisConfidence === 'partial') {
+    const partialWarnings =
+      warnings.length > 0
+        ? warnings
+        : analysis.completenessNotes.length > 0
+          ? [...analysis.completenessNotes]
+          : [`Partial analysis confidence for ${device.os}.`];
     return {
       level: 'partial',
       summary: `Compatible with ${device.os} (notes apply)`,
-      warnings,
+      warnings: partialWarnings,
       blockers,
       deviceNotes,
     };

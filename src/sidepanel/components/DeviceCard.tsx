@@ -9,6 +9,33 @@ interface DeviceCardProps {
   onOverrideDevice: (os: OperatingSystem, arch: CpuArchitecture) => void;
 }
 
+function formatOsDisplayName(os: OperatingSystem): string {
+  if (os === 'windows') return 'Windows';
+  if (os === 'macos') return 'macOS';
+  if (os === 'linux') return 'Linux';
+  return 'your device';
+}
+
+function getCompatibilityTooltipLines(
+  compatibility: CompatibilityReport,
+  device: DeviceInfo
+): string[] {
+  if (compatibility.level === 'compatible') {
+    return [`All detected dependencies and scripts support ${formatOsDisplayName(device.os)}`];
+  }
+
+  const reasons = [...compatibility.blockers, ...compatibility.warnings].filter(Boolean);
+  if (reasons.length > 0) {
+    return reasons.slice(0, 3);
+  }
+
+  if (compatibility.deviceNotes.length > 0) {
+    return compatibility.deviceNotes.slice(0, 2);
+  }
+
+  return [compatibility.summary];
+}
+
 export const DeviceCard: React.FC<DeviceCardProps> = ({
   device,
   compatibility,
@@ -17,6 +44,9 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
   const [editing, setEditing] = useState(false);
   const [os, setOs] = useState<OperatingSystem>(device.os === 'unknown' ? 'windows' : device.os);
   const [arch, setArch] = useState<CpuArchitecture>(device.arch === 'unknown' ? 'x64' : device.arch);
+
+  const tooltipLines = compatibility ? getCompatibilityTooltipLines(compatibility, device) : [];
+  const tooltipTitle = tooltipLines.join(' · ');
 
   return (
     <section className="card">
@@ -32,7 +62,23 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           {compatibility && (
-            <span className={`badge ${compatibility.level}`}>{compatibility.level}</span>
+            <span className="badge-tooltip-wrap">
+              <span
+                className={`badge ${compatibility.level} badge-help`}
+                tabIndex={0}
+                title={tooltipTitle}
+                aria-label={`${compatibility.level}: ${tooltipTitle}`}
+              >
+                {compatibility.level}
+              </span>
+              <span className="badge-tooltip" role="tooltip">
+                {tooltipLines.map((line, i) => (
+                  <span key={i} className="badge-tooltip-line">
+                    {line}
+                  </span>
+                ))}
+              </span>
+            </span>
           )}
           <button
             className="icon-btn"
