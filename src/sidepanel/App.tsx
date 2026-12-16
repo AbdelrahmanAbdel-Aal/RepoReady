@@ -79,7 +79,10 @@ export const App: React.FC = () => {
       const cleanToken = normalizeGitHubToken(token);
       try {
         const snapshot = await fetchRepoSnapshot(coords, cleanToken, bypassCache);
-        const result = analyzeRepositorySnapshot(snapshot);
+        const result = analyzeRepositorySnapshot({
+          ...snapshot,
+          ...(coords.isReleaseUrl ? { isReleaseUrl: true } : {}),
+        });
         setAnalysis(result);
         setRequirements(result.requirements);
         setScanningSecurity(true);

@@ -320,11 +320,15 @@ echo "Tip: Ensure you have signed in or configured your API key before starting.
 echo ""
 if ! command -v ${agentCmd} >/dev/null 2>&1; then
   echo "[ERROR] '${agentCmd}' was not found. Delete ${safeRepoName}/_repoready/.setup-complete and re-run ${launcherLabel}."
-  read -r -p "Press Enter to close..."
   exit 1
 fi
 set +e
 ${agentCmd}
+LAUNCH_CODE=$?
+if [[ "$LAUNCH_CODE" -ne 0 ]]; then
+  echo ""
+  echo "[WARNING] '${agentCmd}' exited with code $LAUNCH_CODE. Review output above."
+fi
 `;
   } else {
     const primaryLaunch = analysis.launchCommands.find(
@@ -342,9 +346,9 @@ fi
         : '';
       startBody = `if [[ -f "package.json" && ! -d "node_modules" ]]; then
   echo "[ERROR] Dependencies are not installed yet. Delete ${safeRepoName}/_repoready/.setup-complete and re-run ${launcherLabel}."
-  read -r -p "Press Enter to close..."
   exit 1
 fi
+set +e
 if [[ -f ".venv/bin/activate" ]]; then source ".venv/bin/activate"; elif [[ -f "venv/bin/activate" ]]; then source "venv/bin/activate"; fi
 if [[ -f "environment.yml" ]] && command -v conda >/dev/null 2>&1; then
   CONDA_ENV=$(grep -E '^name:' "environment.yml" | head -n 1 | sed -E 's/^name:[[:space:]]*//; s/["'"'"'[:space:]]//g')
@@ -357,8 +361,12 @@ if [[ -f ".env" ]] && grep -qiE "your_api_key|CHANGEME|REPLACE_ME|sk-xxx" ".env"
 fi
 ${dockerCheck}export HOST=127.0.0.1
 export STREAMLIT_SERVER_ADDRESS=127.0.0.1
-set +e
 ${launchCmd}
+LAUNCH_CODE=$?
+if [[ "$LAUNCH_CODE" -ne 0 ]]; then
+  echo ""
+  echo "[WARNING] Launch command exited with code $LAUNCH_CODE. Review output above."
+fi
 `;
     } else {
       startBody = `echo "No single verified launch command was detected automatically for this repository."
@@ -372,7 +380,6 @@ ${openGuideCmd}
     ? `  if ! "$RR_DIR/install.sh"; then
     echo ""
     echo "[ERROR] Setup failed."
-    read -r -p "Press Enter to close..."
     exit 1
   fi`
     : `  "$RR_DIR/install.sh" > "$LOG_FILE" 2>&1 < /dev/null &
@@ -397,7 +404,6 @@ ${openGuideCmd}
     echo ""
     echo "[ERROR] Setup failed. Recent log output:"
     if [[ -f "$LOG_FILE" ]]; then tail -n 20 "$LOG_FILE"; fi
-    read -r -p "Press Enter to close..."
     exit 1
   fi
   printf "\\r    [####################] 100%%  Dependencies installed!      \\n"`;
@@ -420,6 +426,17 @@ REPO_DIR="$(cd "$RR_DIR/.." && pwd)"
 ROOT_DIR="$(cd "$REPO_DIR/.." && pwd)"
 LOG_FILE="$RR_DIR/install.log"
 
+pause_on_exit() {
+  local exit_code=$?
+  if [[ "$exit_code" -ne 0 ]]; then
+    echo ""
+    echo "[INFO] Session ended with exit status $exit_code."
+  fi
+  echo ""
+  read -r -p "Press Enter to close..." || true
+}
+trap pause_on_exit EXIT
+
 echo "============================================================"
 echo "  RepoReady: ${safeRepo}"
 echo "============================================================"
@@ -440,7 +457,6 @@ ${verifyInvocation}
   echo ""
   echo "[ERROR] Environment verification failed. Recent log output:"
   if [[ -f "$LOG_FILE" ]]; then tail -n 20 "$LOG_FILE"; fi
-  read -r -p "Press Enter to close..."
   exit 1
 fi
 touch "$RR_DIR/.setup-complete"
@@ -448,8 +464,6 @@ touch "$RR_DIR/.setup-complete"
 echo "[3/3] Starting ${safeRepoName} and opening your browser..."
 cd "$REPO_DIR"
 ${startBody}
-echo ""
-read -r -p "Press Enter to close..."
 `);
 
   if (isMac) {

@@ -12,6 +12,7 @@ export interface RepoSnapshot {
   truncatedTree: boolean;
   files: Record<string, string>;
   releasesCount: number;
+  isReleaseUrl?: boolean;
 }
 
 export class GitHubApiError extends Error {
@@ -240,7 +241,7 @@ export async function fetchRepoSnapshot(
   if (!bypassCache) {
     const cached = memoryCache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-      return cached.snapshot;
+      return coords.isReleaseUrl ? { ...cached.snapshot, isReleaseUrl: true } : cached.snapshot;
     }
   }
 
@@ -316,7 +317,7 @@ export async function fetchRepoSnapshot(
   };
 
   memoryCache.set(cacheKey, { timestamp: Date.now(), snapshot });
-  return snapshot;
+  return coords.isReleaseUrl ? { ...snapshot, isReleaseUrl: true } : snapshot;
 }
 
 export function getPinnedZipArchiveUrl(

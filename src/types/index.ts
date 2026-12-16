@@ -16,6 +16,7 @@ export interface RepoCoordinates {
   repo: string;
   branch?: string;
   url: string;
+  isReleaseUrl?: boolean;
 }
 
 export interface RepoMetadata {
@@ -128,6 +129,8 @@ export interface McpConfiguration {
 }
 
 export type RepoArchetypeId =
+  | 'release-url'
+  | 'no-start-command'
   | 'library-sdk'
   | 'requires-api-keys'
   | 'requires-database-docker'
@@ -167,6 +170,8 @@ export interface RepositoryAnalysis {
   manualSteps: string[];
   inspectedFiles: string[];
   securityWarnings: SecurityFinding[];
+  isReleaseUrl?: boolean;
+  hasRunnableEntry?: boolean;
   nextSteps?: RepoNextStepItem[];
 }
 

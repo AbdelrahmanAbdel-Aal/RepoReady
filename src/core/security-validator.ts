@@ -73,11 +73,14 @@ export function parseGitHubRepoUrl(input: string): RepoCoordinates | null {
     branch = decodeURIComponent(segments.slice(3).join('/'));
   }
 
+  const isReleaseUrl = segments[2]?.toLowerCase() === 'releases';
+
   return {
     owner,
     repo,
     branch,
     url: `https://github.com/${owner}/${repo}`,
+    ...(isReleaseUrl ? { isReleaseUrl: true } : {}),
   };
 }
 

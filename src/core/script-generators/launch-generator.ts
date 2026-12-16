@@ -113,6 +113,10 @@ if errorlevel 1 (
   exit /b 1
 )
 call ${agentCmd}
+if errorlevel 1 (
+  echo.
+  echo [WARNING] '${agentCmd}' exited with an error code. Review the output above.
+)
 pause
 endlocal
 `;
@@ -150,6 +154,10 @@ if not errorlevel 1 echo [WARNING] ${safeRepoName}\\.env still contains placehol
 ${dockerCheck}set HOST=127.0.0.1
 set STREAMLIT_SERVER_ADDRESS=127.0.0.1
 call ${launchCmd}
+if errorlevel 1 (
+  echo.
+  echo [WARNING] Launch command exited with an error code. Review the output above.
+)
 echo.
 pause
 endlocal

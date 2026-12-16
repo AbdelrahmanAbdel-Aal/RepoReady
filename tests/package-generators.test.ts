@@ -627,6 +627,8 @@ describe('package-generators', () => {
     expect(runSh).toContain('export HOST=127.0.0.1');
     expect(runSh).toContain('export STREAMLIT_SERVER_ADDRESS=127.0.0.1');
     expect(runSh).toContain('set +e');
+    expect(runSh).toContain('trap pause_on_exit EXIT');
+    expect(runSh).toContain('LAUNCH_CODE=$?');
     expect(runSh).toContain('npm run dev');
     expect(runSh).toContain('Press Enter to close...');
     expect(runSh).not.toContain('\r\n');
@@ -947,5 +949,62 @@ describe('package-generators', () => {
     expect(docsReadiness.status).toBe('guided');
     expect(docsReadiness.label).toBe('This repo needs extra steps (included in USER-GUIDE.html)');
     expect(docsReadiness.detail).toContain('Library / non-runnable repo');
+
+    // /releases/tag/latest URL -> Guided Setup with GitHub Releases hint
+    const releaseUrlRepo = analyzeRepositorySnapshot({
+      metadata: baseMeta,
+      tree: [{ path: 'package.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({
+          name: 'demo-app',
+          scripts: { dev: 'vite' },
+        }),
+      },
+      releasesCount: 2,
+      isReleaseUrl: true,
+    });
+    const releaseReadiness = evaluateLaunchReadiness(releaseUrlRepo, 'windows');
+    expect(releaseReadiness.status).toBe('guided');
+    expect(releaseReadiness.label).toBe('This repo needs extra steps (included in USER-GUIDE.html)');
+    expect(releaseReadiness.detail).toBe('Release link pasted — check GitHub Releases for pre-built binaries');
+
+    // Build-only Node.js repo (no start/dev script) -> Guided Setup
+    const buildOnlyNode = analyzeRepositorySnapshot({
+      metadata: baseMeta,
+      tree: [{ path: 'package.json', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'package.json': JSON.stringify({
+          name: 'build-only-pkg',
+          scripts: { build: 'vite build' },
+        }),
+      },
+      releasesCount: 0,
+    });
+    const buildOnlyReadiness = evaluateLaunchReadiness(buildOnlyNode, 'windows');
+    expect(buildOnlyReadiness.status).toBe('guided');
+    expect(buildOnlyReadiness.label).toBe('This repo needs extra steps (included in USER-GUIDE.html)');
+    expect(buildOnlyReadiness.detail).toBe('No direct start command detected — see USER-GUIDE.html');
+
+    // Python repo without recognized entry file or launch command -> Guided Setup
+    const pyHelperOnly = analyzeRepositorySnapshot({
+      metadata: baseMeta,
+      tree: [{ path: 'requirements.txt', type: 'blob' }, { path: 'helpers.py', type: 'blob' }],
+      truncatedTree: false,
+      files: {
+        'requirements.txt': 'requests==2.32.0',
+        'helpers.py': 'def clean(x): return x.strip()',
+      },
+      releasesCount: 0,
+    });
+    const pyHelperReadiness = evaluateLaunchReadiness(pyHelperOnly, 'linux');
+    expect(pyHelperReadiness.status).toBe('guided');
+    expect(pyHelperReadiness.detail).toBe('No direct start command detected — see USER-GUIDE.html');
+
+    // Windows launcher pauses cleanly even if launch command exits non-zero
+    const winLaunch = generateLaunchScript(nodeApp, nodeApp.requirements.filter((r) => r.selected));
+    expect(winLaunch).toContain("Launch command exited with an error code");
+    expect(winLaunch).toContain('\npause\n');
   });
 });

@@ -16,6 +16,20 @@ describe('security-validator', () => {
       branch: undefined,
       url: 'https://github.com/agilebotanist/lit-review-starter',
     });
+    expect(parseGitHubRepoUrl('https://github.com/owner/repo/releases/tag/latest')).toEqual({
+      owner: 'owner',
+      repo: 'repo',
+      branch: undefined,
+      url: 'https://github.com/owner/repo',
+      isReleaseUrl: true,
+    });
+    expect(parseGitHubRepoUrl('https://github.com/owner/repo/releases')).toEqual({
+      owner: 'owner',
+      repo: 'repo',
+      branch: undefined,
+      url: 'https://github.com/owner/repo',
+      isReleaseUrl: true,
+    });
     expect(parseGitHubRepoUrl('https://github.com/settings/profile')).toBeNull();
     expect(parseGitHubRepoUrl('https://evil.example.com/owner/repo')).toBeNull();
   });

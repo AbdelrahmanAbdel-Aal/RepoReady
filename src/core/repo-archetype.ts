@@ -4,7 +4,7 @@ import type {
   RepositoryAnalysis,
 } from '../types';
 import type { RepoSnapshot } from './github-client';
-import { sanitizeFolderName } from './security-validator';
+import { sanitizeFolderName, validateCommandSafety } from './security-validator';
 
 function extractPackageMetadata(snapshot: RepoSnapshot): { name: string; ecosystem: 'npm' | 'pypi' | 'cargo' | 'unknown' } {
   const pkgRaw = snapshot.files['package.json'];
@@ -48,6 +48,16 @@ export function detectRepoNextSteps(
   const treeLower = snapshot.tree.map((t) => t.path.toLowerCase());
   const allFileEntries = Object.entries(snapshot.files);
   const allText = allFileEntries.map(([, v]) => v).join('\n');
+
+  // 0. release-url
+  if (snapshot.isReleaseUrl || analysis.isReleaseUrl) {
+    steps.push({
+      archetype: 'release-url',
+      title: 'Download Pre-Built Binary from GitHub Releases',
+      description: `You pasted a GitHub Releases link (${safeRepoName}/releases). Check the Releases page on GitHub for pre-built installers or binaries if you do not want to build from source.`,
+      actionItems: [`${snapshot.metadata.htmlUrl}/releases`],
+    });
+  }
 
   // 1. library-sdk
   if (analysis.projectType === 'library') {
@@ -221,6 +231,20 @@ export function detectRepoNextSteps(
     });
   }
 
+  // 10. no-start-command (build-only or missing runnable entry point)
+  const hasDirectStart =
+    analysis.launchCommands.some((c) => c.safe && validateCommandSafety(c.command).safe) ||
+    analysis.projectType === 'ai-agent-workflow' ||
+    Boolean(analysis.hasRunnableEntry);
+  if (steps.length === 0 && analysis.isExecutable && !hasDirectStart) {
+    steps.push({
+      archetype: 'no-start-command',
+      title: 'No Direct Start Command Detected',
+      description: `No automatic start or dev command was detected for ${safeRepoName} (for example, it only defines build scripts or lacks a recognized entry point). Check ${safeRepoName}/README.md for launch instructions.`,
+      actionItems: [`Open ${safeRepoName}/README.md`],
+    });
+  }
+
   return steps;
 }
 
@@ -253,6 +277,8 @@ export interface LaunchReadinessInfo {
 }
 
 const ARCHETYPE_REASON_MAP: Record<string, string> = {
+  'release-url': 'Release link pasted — check GitHub Releases for pre-built binaries',
+  'no-start-command': 'No direct start command detected — see USER-GUIDE.html',
   'requires-api-keys': 'Requires .env / API keys',
   'requires-database-docker': 'Docker / multi-service setup',
   'embedded-hardware': 'Hardware / mobile environment',
@@ -268,9 +294,22 @@ export function evaluateLaunchReadiness(
   analysis: RepositoryAnalysis,
   targetOs: OperatingSystem
 ): LaunchReadinessInfo {
-  const localizedSteps = localizeNextStepsForOs(analysis.nextSteps ?? [], analysis, targetOs);
+  if (analysis.isReleaseUrl) {
+    return {
+      status: 'guided',
+      label: 'This repo needs extra steps (included in USER-GUIDE.html)',
+      detail: 'Release link pasted — check GitHub Releases for pre-built binaries',
+      reasons: ['Release link pasted — check GitHub Releases for pre-built binaries'],
+    };
+  }
 
-  if (localizedSteps.length === 0 && analysis.isExecutable) {
+  const localizedSteps = localizeNextStepsForOs(analysis.nextSteps ?? [], analysis, targetOs);
+  const hasConcreteStartEntry =
+    analysis.launchCommands.some((c) => c.safe && validateCommandSafety(c.command).safe) ||
+    analysis.projectType === 'ai-agent-workflow' ||
+    Boolean(analysis.hasRunnableEntry);
+
+  if (localizedSteps.length === 0 && analysis.isExecutable && hasConcreteStartEntry) {
     return {
       status: 'ready',
       label: 'This repo can be launched in 1 click',
@@ -288,7 +327,11 @@ export function evaluateLaunchReadiness(
   );
 
   if (reasons.length === 0) {
-    reasons.push('Manual setup steps detected');
+    reasons.push(
+      !hasConcreteStartEntry
+        ? 'No direct start command detected — see USER-GUIDE.html'
+        : 'Manual setup steps detected'
+    );
   }
 
   return {

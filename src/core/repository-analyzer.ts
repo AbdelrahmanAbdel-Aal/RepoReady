@@ -156,6 +156,16 @@ export function analyzeRepositorySnapshot(snapshot: RepoSnapshot): RepositoryAna
     });
   }
 
+  const hasSafeLaunchCommand = acc.launchCommands.some((c) => c.safe);
+  const isPythonRepo = reqIds.has('python') || reqIds.has('uv');
+  const hasPythonEntry =
+    isPythonRepo &&
+    snapshot.tree.some((entry) => {
+      const base = (entry.path.split('/').pop() ?? '').toLowerCase();
+      return /^(main|app|run|cli|server|streamlit_app|manage)\.py$/.test(base);
+    });
+  const hasRunnableEntry = isExecutable && (hasSafeLaunchCommand || projectType === 'ai-agent-workflow' || hasPythonEntry);
+
   const baseAnalysis: RepositoryAnalysis = {
     repo: snapshot.metadata,
     analyzedAt: new Date().toISOString(),
@@ -178,6 +188,8 @@ export function analyzeRepositorySnapshot(snapshot: RepoSnapshot): RepositoryAna
     manualSteps: Array.from(acc.manualSteps),
     inspectedFiles: Object.keys(snapshot.files).sort(),
     securityWarnings,
+    hasRunnableEntry,
+    ...(snapshot.isReleaseUrl ? { isReleaseUrl: true } : {}),
   };
 
   baseAnalysis.nextSteps = detectRepoNextSteps(snapshot, baseAnalysis);
