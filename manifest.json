@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "RepoReady \u2014 GitHub Setup Assistant",
   "short_name": "RepoReady",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Turn any GitHub repository (public or private) into a device-specific setup, verification, and launch package for Windows, macOS, and Linux.",
   "permissions": [
     "sidePanel",

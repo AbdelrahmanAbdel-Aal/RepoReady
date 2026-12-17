@@ -79,6 +79,22 @@ try {
   await page.waitForTimeout(350);
   await page.screenshot({ path: join(outDir, '02-cross-platform-and-token.png') });
 
+  // --- Screenshot 7: OS compatibility hover tooltip + /releases URL Guided Setup banner ---
+  await page.locator('button[aria-label="Close modal"]').click().catch(async () => {
+    await page.keyboard.press('Escape');
+  });
+  await page.locator('button[title="Settings"]').click();
+  await page.locator('button[title="Correct detected OS or CPU architecture"]').click();
+  await page.locator('select').first().selectOption('windows');
+  await page.locator('button:has-text("Apply")').click();
+  await urlInput.fill('https://github.com/agilebotanist/lit-review-starter/releases/tag/latest');
+  await page.locator('button[title="Analyze repository"]').click();
+  await page.locator('.launch-readiness.guided').waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('.badge.badge-help').waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('.badge.badge-help').hover();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(outDir, '07-tooltip-and-release-guided.png') });
+
   // Build real packages & USER-GUIDE.html files for Screenshots 3, 4, and 6
   const todoAnalysis = analyzeRepositorySnapshot({
     metadata: {
@@ -354,7 +370,7 @@ try {
   await viewPage.waitForTimeout(200);
   await viewPage.screenshot({ path: join(outDir, '06-smart-next-steps.png') });
 
-  console.log('Captured all 6 distinct high-DPI screenshots successfully.');
+  console.log('Captured all 7 distinct high-DPI screenshots successfully.');
 } finally {
   if (context) await context.close();
   if (viteServer) await viteServer.close();
